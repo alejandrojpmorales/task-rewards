@@ -7,7 +7,7 @@ import string
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from flask import Flask, redirect, request, session, jsonify, render_template, make_response
+from flask import Flask, redirect, request, session, jsonify, render_template, make_response, has_request_context
 import requests
 from dotenv import load_dotenv
 
@@ -94,15 +94,54 @@ FORFEIT_SYNC_MAX_DAYS_BACK = 7
 
 _DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent))
 
-DEFAULT_REWARDS = [
-    {"id": str(uuid.uuid4()), "name": "5 min break",              "cost": 1},
-    {"id": str(uuid.uuid4()), "name": "5 min break + snack",      "cost": 2},
-    {"id": str(uuid.uuid4()), "name": "30 min walk",              "cost": 8},
-    {"id": str(uuid.uuid4()), "name": "30 min gaming",            "cost": 12},
-    {"id": str(uuid.uuid4()), "name": "30 min social media",      "cost": 12},
-    {"id": str(uuid.uuid4()), "name": "30 min TV / YouTube",      "cost": 12},
-    {"id": str(uuid.uuid4()), "name": "Full movie",               "cost": 20},
+REWARD_CATEGORIES = [
+    {"id": "food",     "name": "Food & treats", "emoji": "🍽️"},
+    {"id": "wellness", "name": "Self-care",     "emoji": "💆"},
+    {"id": "shopping", "name": "Shopping",      "emoji": "🛍️"},
+    {"id": "fun",      "name": "Fun & plans",   "emoji": "🎬"},
+    {"id": "break",    "name": "Breaks",        "emoji": "☕"},
+    {"id": "other",    "name": "Other",         "emoji": "🎁"},
 ]
+REWARD_CATEGORY_IDS = {c["id"] for c in REWARD_CATEGORIES}
+
+# Real-life treats (no social media). Costs assume a daily goal of ~8 pts.
+TREAT_REWARDS = [
+    {"name": "Favourite pastry or snack",        "cost": 6,   "category": "food",     "emoji": "🥐"},
+    {"name": "Special coffee or bubble tea",     "cost": 8,   "category": "food",     "emoji": "🧋"},
+    {"name": "Takeaway night",                   "cost": 30,  "category": "food",     "emoji": "🍕"},
+    {"name": "Dinner out somewhere I love",      "cost": 60,  "category": "food",     "emoji": "🍣"},
+    {"name": "Bath, face mask & slow evening",   "cost": 10,  "category": "wellness", "emoji": "🛁"},
+    {"name": "Massage",                          "cost": 150, "category": "wellness", "emoji": "💆"},
+    {"name": "Small buy (book, plant, up to 15 €)", "cost": 40,  "category": "shopping", "emoji": "📚"},
+    {"name": "Something from my wishlist (up to 50 €)", "cost": 120, "category": "shopping", "emoji": "🛍️"},
+    {"name": "Cinema, concert or a plan out",    "cost": 50,  "category": "fun",      "emoji": "🎟️"},
+]
+
+DEFAULT_REWARDS = [
+    {"id": str(uuid.uuid4()), "name": "5 min break",         "cost": 1,  "category": "break", "emoji": "☕", "unlock_minutes": 5},
+    {"id": str(uuid.uuid4()), "name": "5 min break + snack", "cost": 2,  "category": "break", "emoji": "🍪", "unlock_minutes": 5},
+    {"id": str(uuid.uuid4()), "name": "30 min walk",         "cost": 8,  "category": "wellness", "emoji": "🚶"},
+    {"id": str(uuid.uuid4()), "name": "Full movie",          "cost": 20, "category": "fun", "emoji": "🎬"},
+] + [dict(r, id=str(uuid.uuid4())) for r in TREAT_REWARDS]
+
+# Words that mark a reward as social media (removed by the v2 migration)
+SOCIAL_MEDIA_WORDS = ("social", "instagram", "tiktok", "twitter", "reels", "redes",
+                      "facebook", "scroll", "threads", "x.com")
+
+def guess_category(name: str) -> str:
+    n = name.lower()
+    if "break" in n or "pausa" in n or "descanso" in n:
+        return "break"
+    if any(w in n for w in ("movie", "tv", "youtube", "gaming", "game", "cine", "peli", "concert")):
+        return "fun"
+    if any(w in n for w in ("massage", "masaje", "walk", "bath", "spa", "nap", "siesta")):
+        return "wellness"
+    if any(w in n for w in ("food", "snack", "coffee", "café", "cafe", "dinner", "lunch", "comida",
+                            "cena", "pizza", "sushi", "dessert", "postre", "tea")):
+        return "food"
+    if any(w in n for w in ("buy", "shop", "compra", "book", "libro", "clothes", "ropa")):
+        return "shopping"
+    return "other"
 
 DEFAULT_PUNISHMENTS = [
     {"id": str(uuid.uuid4()), "name": "Used a reward for free",  "cost": 5},
@@ -119,12 +158,90 @@ DEFAULT_MOOD_MULTIPLIERS = {
 
 MOOD_ORDER = ["awesome", "good", "fine", "bad", "terrible"]
 
+# ---------------------------------------------------------------------------
+# Game layer: XP & levels, streak freezes, daily quests, badges
+# ---------------------------------------------------------------------------
+
+VERCEL_ENV = os.environ.get("VERCEL_ENV", "")
+# Preview deployments share the production database, so they keep their data
+# under their own prefix and never touch the real wallet.
+KEY_PREFIX = "preview:" if VERCEL_ENV == "preview" else ""
+# The sample-data demo is never available on production.
+DEMO_ENABLED = VERCEL_ENV != "production"
+
+GAME_VERSION = 2
+MAX_STREAK_FREEZES = 2
+STREAK_FREEZE_EVERY = 7          # earn a freeze every 7 days of streak
+
+LEVEL_TITLES = ["Spark", "Seedling", "Sprout", "Sapling", "Explorer", "Builder",
+                "Achiever", "Trailblazer", "Champion", "Master", "Legend"]
+
+
+def xp_needed(level: int) -> int:
+    """XP needed to go from `level` to `level + 1` (20, 30, 40, ...)."""
+    return 20 + 10 * (level - 1)
+
+
+def level_info(xp: float) -> dict:
+    level, rest = 1, max(0.0, float(xp or 0))
+    while rest >= xp_needed(level):
+        rest -= xp_needed(level)
+        level += 1
+    title = LEVEL_TITLES[level - 1] if level <= len(LEVEL_TITLES) else f"Legend {level - len(LEVEL_TITLES) + 1}"
+    need = xp_needed(level)
+    return {"level": level, "title": title, "xp_in_level": round(rest, 1),
+            "xp_for_next": need, "xp_to_next": round(need - rest, 1)}
+
+
+def streak_daily_bonus_for(streak: int) -> int:
+    if streak >= 30: return 5
+    if streak >= 14: return 3
+    if streak >= 7:  return 2
+    if streak >= 3:  return 1
+    return 0
+
+
+QUEST_POOL = [
+    {"id": "tasks3",    "icon": "✅", "title": "Complete 3 tasks",           "metric": "tasks",    "target": 3, "reward": 2.0},
+    {"id": "tasks5",    "icon": "🚀", "title": "Complete 5 tasks",           "metric": "tasks",    "target": 5, "reward": 3.0},
+    {"id": "frog",      "icon": "🐸", "title": "Eat a frog",                 "metric": "frogs",    "target": 1, "reward": 2.0},
+    {"id": "habits2",   "icon": "🌱", "title": "Check in 2 habits",          "metric": "habits",   "target": 2, "reward": 1.5},
+    {"id": "focus2",    "icon": "🍅", "title": "Finish 2 focus sessions",    "metric": "focus",    "target": 2, "reward": 1.5},
+    {"id": "priority1", "icon": "⚡", "title": "Finish a high-priority task", "metric": "priority", "target": 1, "reward": 1.5},
+]
+GOAL_QUEST = {"id": "goal", "icon": "🎯", "title": "Reach your daily goal", "metric": "goal", "target": 1, "reward": 3.0}
+
+ACHIEVEMENTS = [
+    {"id": "first_task", "icon": "👣", "title": "First step",     "desc": "Complete your first task",        "stat": "tasks",      "target": 1},
+    {"id": "tasks_50",   "icon": "🏅", "title": "Half century",   "desc": "Complete 50 tasks",               "stat": "tasks",      "target": 50},
+    {"id": "tasks_200",  "icon": "🏆", "title": "Task machine",   "desc": "Complete 200 tasks",              "stat": "tasks",      "target": 200},
+    {"id": "frog_10",    "icon": "🐸", "title": "Frog eater",     "desc": "Eat 10 frogs",                    "stat": "frogs",      "target": 10},
+    {"id": "habits_25",  "icon": "🌱", "title": "Habit builder",  "desc": "25 habit check-ins",              "stat": "habits",     "target": 25},
+    {"id": "focus_25",   "icon": "🍅", "title": "Deep diver",     "desc": "25 focus sessions",               "stat": "focus",      "target": 25},
+    {"id": "goals_10",   "icon": "🎯", "title": "Goal getter",    "desc": "Reach your daily goal 10 times",  "stat": "goals_hit",  "target": 10},
+    {"id": "quests_20",  "icon": "🗺️", "title": "Quest master",   "desc": "Finish 20 daily quests",          "stat": "quests",     "target": 20},
+    {"id": "streak_7",   "icon": "🔥", "title": "On fire",        "desc": "Reach a 7-day streak",            "stat": "best_streak", "target": 7},
+    {"id": "streak_30",  "icon": "☄️", "title": "Unstoppable",    "desc": "Reach a 30-day streak",           "stat": "best_streak", "target": 30},
+    {"id": "level_5",    "icon": "⭐", "title": "Level 5",        "desc": "Reach level 5",                   "stat": "level",      "target": 5},
+    {"id": "level_10",   "icon": "🌟", "title": "Level 10",       "desc": "Reach level 10",                  "stat": "level",      "target": 10},
+    {"id": "treat_1",    "icon": "🎁", "title": "Treat yourself", "desc": "Redeem your first reward",        "stat": "redeemed",   "target": 1},
+    {"id": "comeback",   "icon": "🌅", "title": "Welcome back",   "desc": "Come back after a few days away", "stat": "comebacks",  "target": 1},
+]
+
 
 # ---------------------------------------------------------------------------
 # Storage abstraction — Upstash Redis in production, JSON files locally
 # ---------------------------------------------------------------------------
 
+def _kv_key(key: str) -> str:
+    prefix = KEY_PREFIX
+    if has_request_context() and session.get("demo"):
+        prefix += "demo:"
+    return prefix + key
+
+
 def kv_get(key: str):
+    key = _kv_key(key)
     if UPSTASH_URL:
         r = requests.post(
             UPSTASH_URL,
@@ -147,6 +264,7 @@ def kv_get(key: str):
 
 
 def kv_set(key: str, value):
+    key = _kv_key(key)
     if UPSTASH_URL:
         requests.post(
             UPSTASH_URL,
@@ -294,6 +412,9 @@ def load_wallet() -> dict:
         w.setdefault("forfeit_goal_values", {})
         w.setdefault("today_mood", None)
         w.setdefault("mood_date", None)
+        w.setdefault("mood_history", {})
+        if w.get("today_mood") and w.get("mood_date") and w["mood_date"] not in w["mood_history"]:
+            w["mood_history"][w["mood_date"]] = w["today_mood"]
         w.setdefault("mood_multipliers", DEFAULT_MOOD_MULTIPLIERS.copy())
         for mood in MOOD_ORDER:
             w["mood_multipliers"].setdefault(mood, DEFAULT_MOOD_MULTIPLIERS[mood])
@@ -301,6 +422,7 @@ def load_wallet() -> dict:
         w.setdefault("habit_low_completion_bonus_enabled", False)
         w.setdefault("habit_low_completion_threshold", DEFAULT_HABIT_LOW_COMPLETION_THRESHOLD)
         w.setdefault("habit_low_completion_bonus", DEFAULT_HABIT_LOW_COMPLETION_BONUS)
+        migrate_game(w)
         return w
     return {"balance": 0.0, "credited_date": "", "credited_today": 0.0,
             "rewards": DEFAULT_REWARDS, "punishments": DEFAULT_PUNISHMENTS,
@@ -321,7 +443,164 @@ def load_wallet() -> dict:
             "habit_low_completion_bonus_enabled": False,
             "habit_low_completion_threshold": DEFAULT_HABIT_LOW_COMPLETION_THRESHOLD,
             "habit_low_completion_bonus": DEFAULT_HABIT_LOW_COMPLETION_BONUS,
+            "game_version": GAME_VERSION, "xp": 0.0, "streak_freezes": 1,
+            "best_streak": 0, "active_dates": [], "freeze_used_dates": [],
+            "daily_totals": {}, "stats": {}, "achievements": {},
+            "quests_date": None, "quests_claimed": [], "bonus_date": None,
+            "bonus_today": 0.0, "goal_hit_date": None, "level_seen": 1,
             }
+
+
+def migrate_game(w: dict):
+    """Add the game-layer fields to an existing wallet (runs once)."""
+    w.setdefault("xp", None)
+    w.setdefault("streak_freezes", 1)
+    w.setdefault("best_streak", w.get("streak", 0))
+    w.setdefault("active_dates", [])
+    w.setdefault("freeze_used_dates", [])
+    w.setdefault("daily_totals", {})
+    w.setdefault("stats", {})
+    w.setdefault("achievements", {})
+    w.setdefault("quests_date", None)
+    w.setdefault("quests_claimed", [])
+    w.setdefault("bonus_date", None)
+    w.setdefault("bonus_today", 0.0)
+    w.setdefault("goal_hit_date", None)
+    if w.get("game_version", 0) >= GAME_VERSION:
+        return
+    # Lifetime XP: everything earned so far = what's left + what was spent.
+    spent = sum(-t.get("amount", 0) for t in w.get("transactions", [])
+                if t.get("type") in ("redeem",) and t.get("amount", 0) < 0)
+    if w.get("xp") is None:
+        w["xp"] = round(max(0.0, w.get("balance", 0.0)) + spent, 1)
+    # Rebuild recent activity and counters from the last 14 days.
+    today = date.fromisoformat(game_today())
+    stats = w["stats"]
+    for i in range(14):
+        d = (today - timedelta(days=i)).isoformat()
+        st = kv_get(f"state:{d}")
+        if not (isinstance(st, dict) and st.get("date") == d):
+            continue
+        items = state_items(st)
+        if items and d not in w["active_dates"]:
+            w["active_dates"].append(d)
+        w["daily_totals"].setdefault(d, round(sum(x["score"] for x in items), 1))
+        stats["tasks"] = stats.get("tasks", 0) + len(st.get("tasks", []))
+        stats["frogs"] = stats.get("frogs", 0) + sum(1 for t in st.get("tasks", []) if FROG_TAG in (t.get("tags") or []))
+        stats["habits"] = stats.get("habits", 0) + len(st.get("habits", []))
+        stats["focus"] = stats.get("focus", 0) + len(st.get("focuses", []))
+    w["active_dates"] = sorted(w["active_dates"])[-60:]
+    # Rewards: drop social media, add real-life treats, give everything a category.
+    kept = [r for r in w.get("rewards", [])
+            if not any(word in r.get("name", "").lower() for word in SOCIAL_MEDIA_WORDS)]
+    names = {r.get("name", "").lower() for r in kept}
+    for r in kept:
+        r.setdefault("category", guess_category(r.get("name", "")))
+        r.setdefault("emoji", next((c["emoji"] for c in REWARD_CATEGORIES if c["id"] == r["category"]), "🎁"))
+    for t in TREAT_REWARDS:
+        if t["name"].lower() not in names:
+            kept.append(dict(t, id=str(uuid.uuid4())))
+    w["rewards"] = kept
+    w["level_seen"] = level_info(w["xp"])["level"]
+    w["game_version"] = GAME_VERSION
+
+
+def add_points(wallet: dict, amount: float):
+    """Add spendable points and the same amount of lifetime XP."""
+    wallet["balance"] = round(wallet.get("balance", 0.0) + amount, 1)
+    if amount > 0:
+        wallet["xp"] = round((wallet.get("xp") or 0.0) + amount, 1)
+
+
+def bump_stat(wallet: dict, key: str, n: int = 1):
+    stats = wallet.setdefault("stats", {})
+    stats[key] = stats.get(key, 0) + n
+
+
+def add_bonus_today(wallet: dict, today: str, amount: float):
+    if wallet.get("bonus_date") != today:
+        wallet["bonus_date"] = today
+        wallet["bonus_today"] = 0.0
+    wallet["bonus_today"] = round(wallet.get("bonus_today", 0.0) + amount, 1)
+
+
+def daily_quests(today: str) -> list:
+    rnd = random.Random(f"quests-{today}")
+    return rnd.sample(QUEST_POOL, 2) + [GOAL_QUEST]
+
+
+def quest_metrics(state: dict, today_total: float, daily_goal: float) -> dict:
+    tasks = state.get("tasks", [])
+    return {
+        "tasks": len(tasks),
+        "frogs": sum(1 for t in tasks if FROG_TAG in (t.get("tags") or [])),
+        "priority": sum(1 for t in tasks if t.get("priority") == HIGH_PRIORITY),
+        "habits": len(state.get("habits", [])),
+        "focus": len(state.get("focuses", [])),
+        "goal": 1 if daily_goal and today_total >= daily_goal else 0,
+    }
+
+
+def run_quests(wallet: dict, state: dict, today: str, today_total: float) -> tuple:
+    """Return (quests with progress, newly completed quests). Credits rewards once."""
+    if wallet.get("quests_date") != today:
+        wallet["quests_date"] = today
+        wallet["quests_claimed"] = []
+    metrics = quest_metrics(state, today_total, wallet.get("daily_goal", 8.0))
+    out, new = [], []
+    for q in daily_quests(today):
+        progress = min(metrics.get(q["metric"], 0), q["target"])
+        done = progress >= q["target"]
+        if done and q["id"] not in wallet["quests_claimed"]:
+            wallet["quests_claimed"].append(q["id"])
+            add_points(wallet, q["reward"])
+            add_bonus_today(wallet, today, q["reward"])
+            bump_stat(wallet, "quests")
+            add_transaction(wallet, "quest", f"Quest done: {q['title']} {q['icon']}", q["reward"])
+            new.append(q)
+        out.append({**q, "progress": progress, "done": done})
+    return out, new
+
+
+def check_achievements(wallet: dict) -> list:
+    stats = dict(wallet.get("stats", {}))
+    stats["best_streak"] = wallet.get("best_streak", 0)
+    stats["level"] = level_info(wallet.get("xp", 0))["level"]
+    got = wallet.setdefault("achievements", {})
+    new = []
+    for a in ACHIEVEMENTS:
+        if a["id"] not in got and stats.get(a["stat"], 0) >= a["target"]:
+            got[a["id"]] = game_today()
+            new.append(a)
+    return new
+
+
+def achievements_view(wallet: dict) -> list:
+    stats = dict(wallet.get("stats", {}))
+    stats["best_streak"] = wallet.get("best_streak", 0)
+    stats["level"] = level_info(wallet.get("xp", 0))["level"]
+    got = wallet.get("achievements", {})
+    return [{**a, "unlocked": a["id"] in got, "date": got.get(a["id"]),
+             "progress": min(stats.get(a["stat"], 0), a["target"])} for a in ACHIEVEMENTS]
+
+
+def week_view(wallet: dict, today: str) -> list:
+    t = date.fromisoformat(today)
+    active = set(wallet.get("active_dates", []))
+    frozen = set(wallet.get("freeze_used_dates", []))
+    days = []
+    for i in range(6, -1, -1):
+        d = (t - timedelta(days=i)).isoformat()
+        days.append({"date": d, "active": d in active, "frozen": d in frozen, "today": d == today})
+    return days
+
+
+def average_daily(wallet: dict, today: str) -> float:
+    t = date.fromisoformat(today)
+    totals = wallet.get("daily_totals", {})
+    vals = [totals.get((t - timedelta(days=i)).isoformat(), 0) for i in range(1, 8)]
+    vals = [v for v in vals if v > 0]
+    return round(sum(vals) / len(vals), 1) if vals else 0.0
 
 
 def save_wallet(wallet: dict):
@@ -372,37 +651,72 @@ def credit_points(wallet: dict, today: str, today_total: float):
         wallet["credited_today"] = 0.0
     prev = wallet.get("credited_today", 0.0)
     if today_total > prev:
-        wallet["balance"] = round(wallet.get("balance", 0.0) + (today_total - prev), 1)
+        add_points(wallet, today_total - prev)
         wallet["credited_today"] = today_total
+    totals = wallet.setdefault("daily_totals", {})
+    totals[today] = max(totals.get(today, 0), today_total)
+    for d in sorted(totals)[:-30]:
+        totals.pop(d, None)
 
 
 # ---------------------------------------------------------------------------
 # Streak & transactions
 # ---------------------------------------------------------------------------
 
-def update_streak(wallet: dict, today: str, had_activity: bool) -> int:
-    """Update streak counter. Returns bonus points awarded (0 normally)."""
-    yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+def update_streak(wallet: dict, today: str, had_activity: bool) -> dict:
+    """Update the streak. A missed day uses a streak freeze instead of
+    breaking the streak. Returns events for the UI."""
+    t = date.fromisoformat(today)
+    yesterday = (t - timedelta(days=1)).isoformat()
     last = wallet.get("last_active_date")
-    bonus = 0
-    if had_activity:
-        if last == today:
-            pass  # already counted this session
-        elif last == yesterday:
+    events = {}
+    if had_activity and last != today:
+        missed = (t - date.fromisoformat(last)).days - 1 if last else 0
+        freezes = wallet.get("streak_freezes", 0)
+        if last == yesterday:
             wallet["streak"] = wallet.get("streak", 0) + 1
+        elif last and 0 < missed <= freezes and wallet.get("streak", 0) > 0:
+            wallet["streak_freezes"] = freezes - missed
+            wallet["streak"] = wallet.get("streak", 0) + 1
+            used = [(t - timedelta(days=i)).isoformat() for i in range(1, missed + 1)]
+            wallet["freeze_used_dates"] = sorted(set(wallet.get("freeze_used_dates", []) + used))[-30:]
+            events["freeze_used"] = missed
         else:
             wallet["streak"] = 1
+            if last and missed >= 3:
+                bump_stat(wallet, "comebacks")
+                events["comeback"] = True
         wallet["last_active_date"] = today
+        dates = wallet.setdefault("active_dates", [])
+        if today not in dates:
+            dates.append(today)
+        wallet["active_dates"] = sorted(dates)[-60:]
         streak = wallet["streak"]
-        if streak > 0 and streak % 7 == 0:
-            bonus = 5 if streak % 30 == 0 else 2
-            wallet["balance"] = round(wallet.get("balance", 0) + bonus, 1)
-            add_transaction(wallet, "streak_bonus",
-                            f"{'30' if streak % 30 == 0 else '7'}-day streak bonus 🔥", bonus)
-    else:
-        if last and last < yesterday:
+        wallet["best_streak"] = max(wallet.get("best_streak", 0), streak)
+        if streak % STREAK_FREEZE_EVERY == 0 and wallet.get("streak_freezes", 0) < MAX_STREAK_FREEZES:
+            wallet["streak_freezes"] = wallet.get("streak_freezes", 0) + 1
+            events["freeze_earned"] = True
+        events["streak_extended"] = streak
+    elif not had_activity and last and last < yesterday:
+        missed = (t - date.fromisoformat(last)).days - 1
+        if missed > wallet.get("streak_freezes", 0):
             wallet["streak"] = 0
-    return bonus
+    return events
+
+
+def streak_status(wallet: dict, today: str) -> str:
+    """done | waiting (alive, today not done yet) | frozen (alive thanks to a freeze) | none"""
+    last = wallet.get("last_active_date")
+    if wallet.get("streak", 0) <= 0 or not last:
+        return "none"
+    if last == today:
+        return "done"
+    missed = (date.fromisoformat(today) - date.fromisoformat(last)).days - 1
+    if missed <= 0:
+        return "waiting"
+    if missed <= wallet.get("streak_freezes", 0):
+        return "frozen"
+    return "none"
 
 
 def add_transaction(wallet: dict, type_: str, description: str, amount: float):
@@ -528,6 +842,8 @@ def get_basic_auth():
 
 
 def fetch_completed_tasks(headers):
+    if session.get("demo"):
+        return demo_completed_tasks(), None
     today = game_today()
     start = f"{today}T00:00:00.000+0000"
     end   = f"{today}T23:59:59.000+0000"
@@ -543,6 +859,8 @@ def fetch_completed_tasks(headers):
 
 
 def fetch_habits(headers):
+    if session.get("demo"):
+        return demo_habits(), None
     resp = requests.get(f"{BASE_URL}/habit", headers=headers)
     if not resp.ok:
         return None, f"habit list failed {resp.status_code}: {resp.text}"
@@ -552,6 +870,8 @@ def fetch_habits(headers):
 
 def fetch_pomodoros(headers):
     """GET /open/v1/focus — fetch completed pomodoros for today (type=0)."""
+    if session.get("demo"):
+        return demo_focuses(), None
     today = game_today()
     resp = requests.get(
         f"{BASE_URL}/focus",
@@ -609,6 +929,15 @@ def estimate_task_hours(task: dict) -> tuple:
 
 def fetch_pending_tasks(headers, scoring=None):
     """Return all active tasks across all projects with estimated scores."""
+    if session.get("demo"):
+        out = []
+        for t in DEMO_PENDING:
+            score, breakdown = task_score(t, scoring)
+            h_min, h_max = estimate_task_hours(t)
+            out.append({**t, "score": score, "breakdown": breakdown, "dueDate": "",
+                        "startDate": "", "is_today": t.get("is_today", False),
+                        "is_calendar": False, "hours_min": h_min, "hours_max": h_max})
+        return sorted(out, key=lambda t: t["score"], reverse=True), None
     projects_resp = requests.get(f"{BASE_URL}/project", headers=headers)
     if not projects_resp.ok:
         return None, f"projects failed {projects_resp.status_code}"
@@ -656,12 +985,146 @@ def fetch_pending_tasks(headers, scoring=None):
 
 
 # ---------------------------------------------------------------------------
+# Demo mode (preview / local only): sample data instead of TickTick
+# ---------------------------------------------------------------------------
+
+DEMO_DONE_TASKS = [
+    {"id": "demo-t1", "title": "Reply to the Brazil team", "priority": 5, "tags": []},
+    {"id": "demo-t2", "title": "Draft the toolkit outline", "priority": 0, "tags": ["🐸", "2⏱️"]},
+]
+DEMO_EXTRA_TASKS = [
+    {"title": "Water the plants", "priority": 0, "tags": []},
+    {"title": "Book the dentist", "priority": 5, "tags": []},
+    {"title": "Finish the campaign script", "priority": 0, "tags": ["🐸", "4⏱️"]},
+    {"title": "Tidy the desk", "priority": 0, "tags": []},
+    {"title": "Send the invoice", "priority": 5, "tags": ["2⏱️"]},
+    {"title": "Prepare Monday's call", "priority": 0, "tags": ["2⏱️"]},
+]
+DEMO_PENDING = [
+    {"id": "demo-p1", "title": "Review the Peru creative pack", "project": "UNICEF", "priority": 5, "tags": ["🐸", "4⏱️"], "is_today": True},
+    {"id": "demo-p2", "title": "Call the bank", "project": "Personal", "priority": 0, "tags": [], "is_today": True},
+    {"id": "demo-p3", "title": "Global Shapers meeting notes", "project": "Shapers", "priority": 0, "tags": ["2⏱️"], "is_today": True},
+    {"id": "demo-p4", "title": "Paint study: portrait eyes", "project": "Creative", "priority": 0, "tags": ["2⏱️"]},
+    {"id": "demo-p5", "title": "Gym session", "project": "Health", "priority": 5, "tags": []},
+]
+
+
+def _demo_extra() -> list:
+    extra = kv_get(f"demo_extra:{game_today()}")
+    return extra if isinstance(extra, list) else []
+
+
+def demo_completed_tasks():
+    return [dict(t) for t in DEMO_DONE_TASKS] + _demo_extra()
+
+
+def demo_habits():
+    now = datetime.now(_CET).replace(microsecond=0)
+    stamp = game_today() + now.isoformat()[10:]
+    return [
+        {"id": "demo-h1", "name": "Breakfast before 11:30", "modifiedTime": stamp, "totalCheckIns": 40},
+        {"id": "demo-h2", "name": "❗ Evening walk", "modifiedTime": "2000-01-01T00:00:00", "totalCheckIns": 12},
+    ]
+
+
+def demo_focuses():
+    return [{"id": "demo-f1", "tasks": [{"timerName": "Work"}]}]
+
+
+def seed_demo_wallet():
+    """Give the demo a lived-in history: level 6, an 11-day streak, some badges."""
+    today = date.fromisoformat(game_today())
+    w = load_wallet()  # brand-new wallet with defaults
+    rnd = random.Random(7)
+    active = []
+    for i in range(1, 14):
+        d = (today - timedelta(days=i)).isoformat()
+        if i == 12:
+            continue  # one quiet day
+        n_tasks = rnd.randint(2, 5)
+        st = {"date": d, "tasks": [
+                  {"id": f"seed-{d}-{k}", "title": "Sample task", "score": round(1 + rnd.random() * 1.5, 1),
+                   "breakdown": [], "priority": 0, "tags": [], "type": "task"} for k in range(n_tasks)],
+              "habits": [{"id": f"seed-h-{d}", "title": "Breakfast before 11:30", "score": 1.0,
+                          "breakdown": [], "type": "habit"}],
+              "focuses": [], "forfeits": []}
+        kv_set(f"state:{d}", st)
+        active.append(d)
+        w["daily_totals"][d] = round(sum(x["score"] for x in state_items(st)), 1)
+    w.update({
+        "balance": 46.0, "xp": 318.0, "streak": 11, "best_streak": 11,
+        "last_active_date": (today - timedelta(days=1)).isoformat(),
+        "last_activity_at": datetime.now(timezone.utc).isoformat(),
+        "active_dates": sorted(active), "streak_freezes": 1,
+        "stats": {"tasks": 41, "frogs": 6, "habits": 19, "focus": 9, "goals_hit": 7,
+                  "quests": 12, "redeemed": 3},
+        "achievements": {"first_task": (today - timedelta(days=13)).isoformat(),
+                         "streak_7": (today - timedelta(days=4)).isoformat(),
+                         "level_5": (today - timedelta(days=3)).isoformat(),
+                         "treat_1": (today - timedelta(days=9)).isoformat()},
+        "level_seen": level_info(318)["level"],
+        "game_version": GAME_VERSION,
+    })
+    w["rewards"] = [dict(r, id=str(uuid.uuid4())) for r in DEFAULT_REWARDS]
+    mood_seq = ["good", "fine", "bad", "fine", "good", "awesome", "fine", "terrible", "bad", "fine",
+                "good", "good", "fine", "bad", "fine", "good", "awesome", "good", "fine", "fine",
+                "bad", "good", "fine", "good", "awesome", "fine", "bad", "fine", "good"]
+    w["mood_history"] = {}
+    for i, m in enumerate(mood_seq, start=1):
+        if i in (5, 17):
+            continue  # a couple of days without a check-in
+        d = (today - timedelta(days=i)).isoformat()
+        w["mood_history"][d] = m
+        if d not in w["daily_totals"]:
+            w["daily_totals"][d] = {"awesome": 11, "good": 9, "fine": 7, "bad": 5, "terrible": 3}[m] + rnd.randint(-2, 2)
+    for desc, amt in [("Redeemed: 🧋 Special coffee or bubble tea", -8), ("Quest done: Eat a frog 🐸", 2),
+                      ("Streak bonus (10 days) 🔥", 2)]:
+        add_transaction(w, "redeem" if amt < 0 else "quest", desc, amt)
+    save_wallet(w)
+
+
+@app.route("/demo")
+def demo_login():
+    if not DEMO_ENABLED:
+        return "Not available", 404
+    session.clear()
+    session["demo"] = True
+    session["access_token"] = "demo"
+    if kv_get("wallet") is None:
+        seed_demo_wallet()
+    return redirect("/")
+
+
+@app.route("/api/demo/complete", methods=["POST"])
+def demo_complete():
+    if not session.get("demo"):
+        return jsonify({"error": "demo_only"}), 403
+    extra = _demo_extra()
+    tpl = DEMO_EXTRA_TASKS[len(extra) % len(DEMO_EXTRA_TASKS)]
+    extra.append({**tpl, "id": f"demo-x{len(extra)}-{random.randint(1000, 9999)}"})
+    kv_set(f"demo_extra:{game_today()}", extra)
+    return jsonify({"ok": True, "title": tpl["title"]})
+
+
+@app.route("/api/demo/reset", methods=["POST"])
+def demo_reset():
+    if not session.get("demo"):
+        return jsonify({"error": "demo_only"}), 403
+    kv_set(f"demo_extra:{game_today()}", [])
+    kv_set(f"state:{game_today()}", {"date": game_today(), "tasks": [], "habits": [], "focuses": [], "forfeits": []})
+    seed_demo_wallet()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------------------
 # Auth routes
 # ---------------------------------------------------------------------------
 
 @app.route("/")
 def index():
-    resp = make_response(render_template("index.html", logged_in="access_token" in session))
+    resp = make_response(render_template(
+        "index.html", logged_in="access_token" in session,
+        demo_enabled=DEMO_ENABLED, is_demo=bool(session.get("demo"))))
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -758,6 +1221,9 @@ def get_score():
             "tags": task.get("tags") or [], "type": "task",
         })
         counted_task_ids.add(tid)
+        bump_stat(wallet, "tasks")
+        if FROG_TAG in (task.get("tags") or []):
+            bump_stat(wallet, "frogs")
 
     habits, err = fetch_habits(headers)
     if err:
@@ -778,6 +1244,7 @@ def get_score():
                 "completion": completion,
             })
             counted_habit_ids.add(hid)
+            bump_stat(wallet, "habits")
 
     # Pomodoros
     pomodoros, err = fetch_pomodoros(headers)
@@ -798,6 +1265,7 @@ def get_score():
             "score": score, "breakdown": [], "type": "focus",
         })
         counted_focus_ids.add(fid)
+        bump_stat(wallet, "focus")
 
     save_state(state)
 
@@ -816,9 +1284,10 @@ def get_score():
 
     credit_points(wallet, today, today_total)
 
-    # Activity = any completed task, habit, or focus (not just scored points)
+    # Activity = any completed task, habit, focus or Forfeit goal
     had_activity = bool(all_items)
-    streak_bonus = update_streak(wallet, today, had_activity)
+    level_before = wallet.get("level_seen") or level_info(wallet.get("xp", 0))["level"]
+    streak_events = update_streak(wallet, today, had_activity)
 
     if had_activity:
         wallet["last_activity_at"] = datetime.now(timezone.utc).isoformat()
@@ -826,19 +1295,38 @@ def get_score():
         wallet["inactivity_days_penalized"] = 0
         wallet["inactivity_reference_balance"] = None
 
-    # Streak daily bonus: 1 pt × streak length per day when streak >= 7
+    # Streak bonus once a day: +1 from 3 days, +2 from 7, +3 from 14, +5 from 30
     streak_daily_bonus = 0
     streak_val = wallet.get("streak", 0)
-    if streak_val >= 7 and wallet.get("streak_daily_bonus_date") != today:
-        streak_daily_bonus = streak_val
-        wallet["balance"] = round(wallet.get("balance", 0) + streak_daily_bonus, 1)
+    if had_activity and wallet.get("streak_daily_bonus_date") != today:
+        streak_daily_bonus = streak_daily_bonus_for(streak_val)
         wallet["streak_daily_bonus_date"] = today
-        add_transaction(wallet, "streak_bonus", f"Daily streak bonus ({streak_val}-day streak) 🔥", streak_daily_bonus)
+        if streak_daily_bonus:
+            add_points(wallet, streak_daily_bonus)
+            add_bonus_today(wallet, today, streak_daily_bonus)
+            add_transaction(wallet, "streak_bonus", f"Streak bonus ({streak_val} days) 🔥", streak_daily_bonus)
+
+    # Daily goal reached (counted once a day)
+    daily_goal = wallet.get("daily_goal", 8.0)
+    goal_hit_now = False
+    if daily_goal and today_total >= daily_goal and wallet.get("goal_hit_date") != today:
+        wallet["goal_hit_date"] = today
+        bump_stat(wallet, "goals_hit")
+        goal_hit_now = True
+
+    quests, new_quests = run_quests(wallet, state, today, today_total)
+    new_badges = check_achievements(wallet)
+
+    lvl = level_info(wallet.get("xp", 0))
+    level_up = lvl["level"] > level_before
+    wallet["level_seen"] = lvl["level"]
+    new_badges += [b for b in check_achievements(wallet) if b not in new_badges]
 
     cap = wallet.get("balance_cap")
     if cap and wallet["balance"] > cap:
         wallet["balance"] = float(cap)
 
+    bonus_today = wallet.get("bonus_today", 0.0) if wallet.get("bonus_date") == today else 0.0
     save_wallet(wallet)
 
     hours_since = None
@@ -856,8 +1344,24 @@ def get_score():
         "items": sorted(all_items, key=lambda i: i["score"], reverse=True),
         "balance": wallet["balance"],
         "streak": wallet.get("streak", 0),
-        "streak_bonus": streak_bonus,
+        "streak_bonus": 0,
         "streak_daily_bonus": streak_daily_bonus,
+        "streak_status": streak_status(wallet, today),
+        "streak_freezes": wallet.get("streak_freezes", 0),
+        "max_streak_freezes": MAX_STREAK_FREEZES,
+        "best_streak": wallet.get("best_streak", 0),
+        "streak_events": streak_events,
+        "week": week_view(wallet, today),
+        "xp": wallet.get("xp", 0),
+        "level": lvl,
+        "level_up": level_up,
+        "bonus_today": bonus_today,
+        "goal_hit_now": goal_hit_now,
+        "quests": quests,
+        "new_quests": new_quests,
+        "new_badges": new_badges,
+        "avg_daily": average_daily(wallet, today),
+        "is_demo": bool(session.get("demo")),
         "daily_goal": wallet.get("daily_goal", 8.0),
         "active_multiplier": multiplier,
         "today_mood": wallet.get("today_mood"),
@@ -1091,7 +1595,9 @@ def redeem():
         wallet["daily_break_count"] = wallet.get("daily_break_count", 0) + 1
 
     wallet["balance"] = round(wallet["balance"] - reward["cost"], 1)
-    add_transaction(wallet, "redeem", f"Redeemed: {reward['name']}", -reward["cost"])
+    bump_stat(wallet, "redeemed")
+    new_badges = check_achievements(wallet)
+    add_transaction(wallet, "redeem", f"Redeemed: {reward.get('emoji', '🎁')} {reward['name']}", -reward["cost"])
 
     sf_status = None
     if reward.get("show_password") and wallet["secure_folder"].get("password"):
@@ -1115,6 +1621,7 @@ def redeem():
         "notif_enabled": reward.get("notif_enabled", True),
         "notif_title": reward.get("notif_title", ""),
         "notif_body": reward.get("notif_body", ""),
+        "new_badges": new_badges,
     })
 
 
@@ -1123,7 +1630,8 @@ def get_rewards():
     if "access_token" not in session:
         return jsonify({"error": "not_authenticated"}), 401
     wallet = load_wallet()
-    return jsonify({"rewards": wallet["rewards"], "balance": wallet["balance"]})
+    return jsonify({"rewards": wallet["rewards"], "balance": wallet["balance"],
+                    "categories": REWARD_CATEGORIES})
 
 
 @app.route("/api/punish", methods=["POST"])
@@ -1185,10 +1693,14 @@ def update_rewards():
             unlock_minutes = max(0, int(r.get("unlock_minutes") or 0))
         except (ValueError, TypeError):
             unlock_minutes = 0
+        category = r.get("category") if r.get("category") in REWARD_CATEGORY_IDS else guess_category(name)
+        emoji = str(r.get("emoji") or "").strip()[:4] or next(
+            (c["emoji"] for c in REWARD_CATEGORIES if c["id"] == category), "🎁")
         if name:
             clean.append({
                 "id": r.get("id") or str(uuid.uuid4()),
                 "name": name, "cost": cost, "unlock_minutes": unlock_minutes,
+                "category": category, "emoji": emoji,
                 "show_password": bool(r.get("show_password", False)),
                 "notif_enabled": bool(r.get("notif_enabled", True)),
                 "notif_title": str(r.get("notif_title") or "").strip(),
@@ -1268,10 +1780,34 @@ def set_mood():
     today = game_today()
     wallet["today_mood"] = mood
     wallet["mood_date"] = today
+    hist = wallet.setdefault("mood_history", {})
+    hist[today] = mood
+    for old in sorted(hist)[:-400]:
+        del hist[old]
     multiplier = wallet["mood_multipliers"].get(mood, DEFAULT_MOOD_MULTIPLIERS[mood])
     wallet["active_multiplier"] = multiplier
     save_wallet(wallet)
     return jsonify({"mood": mood, "active_multiplier": multiplier})
+
+
+@app.route("/api/moods")
+def get_moods():
+    """Mood per day for the last N days, with that day's points, for the mood panel."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    try:
+        days_n = max(7, min(int(request.args.get("days", 30)), 365))
+    except ValueError:
+        days_n = 30
+    wallet = load_wallet()
+    today = date.fromisoformat(game_today())
+    hist = wallet.get("mood_history", {})
+    totals = wallet.get("daily_totals", {})
+    days = []
+    for i in range(days_n - 1, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        days.append({"date": d, "mood": hist.get(d), "points": totals.get(d, 0)})
+    return jsonify({"days": days, "moods": MOOD_ORDER})
 
 
 @app.route("/api/history")
@@ -1301,7 +1837,12 @@ def get_history():
         "days": days,
         "streak": wallet.get("streak", 0),
         "daily_goal": wallet.get("daily_goal", 8.0),
-        "transactions": list(reversed(wallet.get("transactions", [])[:30])),
+        "transactions": list(reversed(wallet.get("transactions", [])))[:30],
+        "achievements": achievements_view(wallet),
+        "best_streak": wallet.get("best_streak", 0),
+        "level": level_info(wallet.get("xp", 0)),
+        "xp": wallet.get("xp", 0),
+        "stats": wallet.get("stats", {}),
     })
 
 
@@ -1357,8 +1898,9 @@ def forfeit_sync():
         })
         # Today's points are credited through the daily total (mood multiplier
         # included); past days were already closed, so credit them directly.
+        bump_stat(wallet, "forfeits")
         if day != today:
-            wallet["balance"] = round(wallet.get("balance", 0.0) + points, 1)
+            add_points(wallet, points)
             add_transaction(wallet, "forfeit", f"Forfeit goal ({day}): {name} 🎯", points)
         credited.append({"goal_id": goal_id, "date": day, "name": name, "score": points})
 
