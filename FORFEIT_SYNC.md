@@ -25,9 +25,12 @@ Without it the endpoint answers `503 forfeit_sync_disabled`.
 ]}
 ```
 
-- Only `status: "approved"` earns points. Every goal sent (any status) is
-  listed under **Settings → Forfeit goal scores**, where you can set its own
-  value; blank uses the default `forfeit_goal` score (2.0).
+- `status: "approved"` earns points. `status: "failed"` (also `missed`,
+  `rejected`, `expired`) takes points away (default `forfeit_missed` = 2.0).
+  Every goal sent (any status) is listed under **Settings → Forfeit goals**,
+  where you can set its own reward and penalty; blank uses the defaults.
+- Penalties count from the day the feature was first turned on, never earlier.
+  If a missed day is later approved (an appeal won), the penalty is refunded.
 - Each goal is credited once per date, so re-sending is safe.
 - Dates up to 7 days back are accepted. Today's goals count toward the daily
   total (mood multiplier applies); past days are credited directly with a

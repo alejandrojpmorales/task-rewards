@@ -66,6 +66,7 @@ DEFAULT_SCORING = {
     "habit":              1.0,
     "habit_important":    1.5,
     "forfeit_goal":       2.0,
+    "forfeit_missed":     2.0,   # points taken for each missed (failed) Forfeit goal day
     "focus_work":                 1.0,
     "focus_homework":             1.2,
     "focus_thesis":               2.0,
@@ -91,6 +92,8 @@ UPSTASH_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN")
 # goals are pushed to /api/forfeit/sync instead of being pulled)
 FORFEIT_SYNC_TOKEN = os.environ.get("FORFEIT_SYNC_TOKEN")
 FORFEIT_SYNC_MAX_DAYS_BACK = 7
+# Forfeit statuses that count as a missed goal day (penalised once per goal and day)
+FORFEIT_MISSED_STATUSES = {"failed", "fail", "missed", "rejected", "expired"}
 
 _DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent))
 
@@ -416,6 +419,10 @@ def load_wallet() -> dict:
         w.setdefault("custom_focus_names", {})
         w.setdefault("forfeit_goals", {})
         w.setdefault("forfeit_goal_values", {})
+        w.setdefault("forfeit_goal_penalties", {})
+        w.setdefault("forfeit_penalized", {})
+        # Missed-goal penalties start on the day this feature first runs (no back-charging)
+        w.setdefault("forfeit_penalty_since", game_today())
         w.setdefault("today_mood", None)
         w.setdefault("mood_date", None)
         w.setdefault("mood_history", {})
@@ -444,6 +451,8 @@ def load_wallet() -> dict:
             "daily_break_date": None, "max_breaks_per_day": 3,
             "custom_focus_names": {}, "today_mood": None, "mood_date": None,
             "forfeit_goals": {}, "forfeit_goal_values": {},
+            "forfeit_goal_penalties": {}, "forfeit_penalized": {},
+            "forfeit_penalty_since": game_today(),
             "mood_multipliers": DEFAULT_MOOD_MULTIPLIERS.copy(),
             "streak_daily_bonus_date": None,
             "habit_low_completion_bonus_enabled": False,
@@ -643,6 +652,43 @@ def all_focus_names(wallet: dict) -> dict:
     for display, key in wallet.get("custom_focus_names", {}).items():
         result[key] = display
     return result
+
+
+def forfeit_goal_penalty(goal_id: str, wallet: dict) -> float:
+    """Per-goal penalty if set in Settings, otherwise the default missed-goal penalty."""
+    value = wallet.get("forfeit_goal_penalties", {}).get(goal_id)
+    if value is None:
+        value = wallet["scoring"].get("forfeit_missed", DEFAULT_SCORING["forfeit_missed"])
+    return float(value)
+
+
+def apply_forfeit_miss(wallet: dict, goal_id: str, name: str, day: str) -> dict | None:
+    """Take points for a missed Forfeit goal day, once per goal and day.
+    Returns what was taken, or None if this day was already penalised."""
+    key = f"{goal_id}:{day}"
+    penalized = wallet.setdefault("forfeit_penalized", {})
+    if key in penalized or day < wallet.get("forfeit_penalty_since", day):
+        return None
+    amount = round(forfeit_goal_penalty(goal_id, wallet), 1)
+    taken = round(min(amount, max(0.0, wallet.get("balance", 0.0))), 1)
+    wallet["balance"] = round(wallet.get("balance", 0.0) - taken, 1)
+    penalized[key] = taken
+    if len(penalized) > 400:  # keep the newest entries only
+        for old in sorted(penalized, key=lambda k: k.rsplit(":", 1)[-1])[:len(penalized) - 400]:
+            penalized.pop(old, None)
+    if amount > 0:
+        add_transaction(wallet, "forfeit_missed", f"Missed Forfeit goal ({day}): {name}", -taken)
+    return {"goal_id": goal_id, "date": day, "name": name, "penalty": taken}
+
+
+def refund_forfeit_miss(wallet: dict, goal_id: str, name: str, day: str) -> float:
+    """If a penalised day is later approved (e.g. an appeal won), give the points back."""
+    taken = wallet.get("forfeit_penalized", {}).pop(f"{goal_id}:{day}", None)
+    if not taken:
+        return 0.0
+    wallet["balance"] = round(wallet.get("balance", 0.0) + taken, 1)
+    add_transaction(wallet, "forfeit", f"Penalty refunded, goal approved ({day}): {name}", taken)
+    return taken
 
 
 def forfeit_goal_points(goal_id: str, wallet: dict) -> float:
@@ -1039,6 +1085,10 @@ def demo_focuses():
     return [{"id": "demo-f1", "tasks": [{"timerName": "Work"}]}]
 
 
+DEMO_FORFEIT_GOALS = {"demo_breakfast": "Breakfast by 11:30", "demo_walk": "Night walk",
+                      "demo_review": "Evening task review"}
+
+
 def seed_demo_wallet():
     """Give the demo a lived-in history: level 6, an 11-day streak, some badges."""
     today = date.fromisoformat(game_today())
@@ -1074,6 +1124,9 @@ def seed_demo_wallet():
         "game_version": GAME_VERSION,
     })
     w["rewards"] = [dict(r, id=str(uuid.uuid4())) for r in DEFAULT_REWARDS]
+    w["forfeit_goals"] = dict(DEMO_FORFEIT_GOALS)
+    w["forfeit_goal_values"], w["forfeit_goal_penalties"], w["forfeit_penalized"] = {}, {}, {}
+    w["forfeit_penalty_since"] = (today - timedelta(days=7)).isoformat()
     mood_seq = ["good", "fine", "bad", "fine", "good", "awesome", "fine", "terrible", "bad", "fine",
                 "good", "good", "fine", "bad", "fine", "good", "awesome", "good", "fine", "fine",
                 "bad", "good", "fine", "good", "awesome", "fine", "bad", "fine", "good"]
@@ -1088,6 +1141,8 @@ def seed_demo_wallet():
     for desc, amt in [("Redeemed: 🧋 Special coffee or bubble tea", -8), ("Quest done: Eat a frog 🐸", 2),
                       ("Streak bonus (10 days) 🔥", 2)]:
         add_transaction(w, "redeem" if amt < 0 else "quest", desc, amt)
+    apply_forfeit_miss(w, "demo_breakfast", DEMO_FORFEIT_GOALS["demo_breakfast"],
+                       (today - timedelta(days=2)).isoformat())
     save_wallet(w)
 
 
@@ -1113,6 +1168,22 @@ def demo_complete():
     extra.append({**tpl, "id": f"demo-x{len(extra)}-{random.randint(1000, 9999)}"})
     kv_set(f"demo_extra:{game_today()}", extra)
     return jsonify({"ok": True, "title": tpl["title"]})
+
+
+@app.route("/api/demo/forfeit-miss", methods=["POST"])
+def demo_forfeit_miss():
+    """Demo only: act as if the bridge reported a missed Forfeit goal today."""
+    if not session.get("demo"):
+        return jsonify({"error": "demo_only"}), 403
+    wallet = load_wallet()
+    today = game_today()
+    for gid, name in DEMO_FORFEIT_GOALS.items():
+        wallet["forfeit_goals"].setdefault(gid, name)
+        miss = apply_forfeit_miss(wallet, gid, name, today)
+        if miss:
+            save_wallet(wallet)
+            return jsonify({"ok": True, **miss, "balance": wallet["balance"]})
+    return jsonify({"ok": False, "reason": "all_sample_goals_already_missed_today"})
 
 
 @app.route("/api/demo/reset", methods=["POST"])
@@ -1429,7 +1500,8 @@ def get_config():
         "daily_break_count": wallet.get("daily_break_count", 0),
         "focus_names": all_focus_names(wallet),
         "forfeit_goals": [
-            {"id": gid, "name": name, "value": wallet["forfeit_goal_values"].get(gid)}
+            {"id": gid, "name": name, "value": wallet["forfeit_goal_values"].get(gid),
+             "penalty": wallet["forfeit_goal_penalties"].get(gid)}
             for gid, name in sorted(wallet["forfeit_goals"].items(), key=lambda kv: kv[1].lower())
         ],
         "mood_multipliers": wallet.get("mood_multipliers", DEFAULT_MOOD_MULTIPLIERS),
@@ -1513,6 +1585,17 @@ def update_config():
             except (ValueError, TypeError):
                 pass
         wallet["forfeit_goal_values"] = goal_values
+    incoming_goal_penalties = data.get("forfeit_goal_penalties")
+    if isinstance(incoming_goal_penalties, dict):
+        goal_penalties = {}
+        for gid, value in incoming_goal_penalties.items():
+            if gid not in wallet["forfeit_goals"] or value in (None, ""):
+                continue  # blank = use the default missed-goal penalty
+            try:
+                goal_penalties[gid] = round(max(0.0, float(value)), 2)
+            except (ValueError, TypeError):
+                pass
+        wallet["forfeit_goal_penalties"] = goal_penalties
     incoming_mood = data.get("mood_multipliers", {})
     mood_mults = wallet.setdefault("mood_multipliers", DEFAULT_MOOD_MULTIPLIERS.copy())
     for mood, default in DEFAULT_MOOD_MULTIPLIERS.items():
@@ -1861,9 +1944,10 @@ def get_history():
 
 @app.route("/api/forfeit/sync", methods=["POST"])
 def forfeit_sync():
-    """Credit approved Forfeit goals pushed by the bridge.
+    """Credit approved Forfeit goals and penalise missed ones, pushed by the bridge.
     Body: {"goals": [{"goal_id", "name", "date": "YYYY-MM-DD", "status"}]}
-    Only status "approved" earns points; each goal is credited once per date."""
+    "approved" earns points; "failed" (and similar) costs points. Each goal and
+    date is credited or penalised once, so re-sending is safe."""
     if not FORFEIT_SYNC_TOKEN:
         return jsonify({"error": "forfeit_sync_disabled"}), 503
     if request.headers.get("Authorization") != f"Bearer {FORFEIT_SYNC_TOKEN}":
@@ -1874,7 +1958,7 @@ def forfeit_sync():
     oldest = (date.fromisoformat(today) - timedelta(days=FORFEIT_SYNC_MAX_DAYS_BACK)).isoformat()
     wallet = load_wallet()
     states = {}
-    credited, skipped = [], []
+    credited, skipped, penalized, refunded = [], [], [], []
 
     for g in data.get("goals", []):
         goal_id = str(g.get("goal_id") or "").strip()
@@ -1888,12 +1972,26 @@ def forfeit_sync():
         if goal_id:
             # Every goal the bridge sends shows up in Settings, approved or not
             wallet["forfeit_goals"][goal_id] = name
-        if not goal_id or g.get("status") != "approved":
+        status = str(g.get("status") or "").strip().lower()
+        if goal_id and status in FORFEIT_MISSED_STATUSES:
+            if not (oldest <= day <= today):
+                skipped.append({"goal_id": goal_id, "date": day, "reason": "out_of_range"})
+                continue
+            miss = apply_forfeit_miss(wallet, goal_id, name, day)
+            if miss:
+                penalized.append(miss)
+            else:
+                skipped.append({"goal_id": goal_id, "date": day, "reason": "already_penalized_or_before_start"})
+            continue
+        if not goal_id or status != "approved":
             skipped.append({"goal_id": goal_id, "date": day, "reason": "not_approved"})
             continue
         if not (oldest <= day <= today):
             skipped.append({"goal_id": goal_id, "date": day, "reason": "out_of_range"})
             continue
+        back = refund_forfeit_miss(wallet, goal_id, name, day)
+        if back:
+            refunded.append({"goal_id": goal_id, "date": day, "name": name, "refund": back})
 
         state = states.setdefault(day, load_state(day))
         item_id = f"{goal_id}:{day}"
@@ -1931,7 +2029,8 @@ def forfeit_sync():
             wallet["balance"] = float(cap)
 
     save_wallet(wallet)
-    return jsonify({"credited": credited, "skipped": skipped, "balance": wallet["balance"]})
+    return jsonify({"credited": credited, "penalized": penalized, "refunded": refunded,
+                    "skipped": skipped, "balance": wallet["balance"]})
 
 
 @app.route("/api/habits/map")

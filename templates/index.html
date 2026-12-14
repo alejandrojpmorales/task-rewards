@@ -537,6 +537,7 @@
 <div class="demo-bar">
   <span>🧪 Demo with sample data. Your real points are not touched.</span>
   <span><button class="btn" onclick="demoComplete()">+ Complete a sample task</button>
+  <button class="btn" onclick="demoForfeitMiss()">❌ Miss a sample Forfeit goal</button>
   <button class="btn" onclick="demoReset()">Reset demo</button></span>
 </div>
 {% endif %}
@@ -852,6 +853,7 @@
       <div class="cfg-row"><span class="cfg-label">✅ Habit check-in</span><input id="cfg-habit" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">❗ Important habit check-in</span><input id="cfg-habit-important" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">🎯 Forfeit goal approved</span><input id="cfg-forfeit" type="number" min="0" step="0.1" class="cfg-input" /></div>
+      <div class="cfg-row"><div><div class="cfg-label">❌ Forfeit goal missed</div><div class="cfg-sub">Points taken for each missed day</div></div><input id="cfg-forfeit-missed" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row">
         <div><div class="cfg-label">🚀 Low-completion habit bonus</div><div class="cfg-sub">Give extra points to habits below the threshold</div></div>
         <input id="cfg-habit-low-enabled" type="checkbox" />
@@ -869,9 +871,9 @@
     <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
 
-  <div class="section-title" style="margin-bottom:16px">Forfeit goal scores</div>
+  <div class="section-title" style="margin-bottom:16px">Forfeit goals</div>
   <div class="card" style="margin-bottom:24px">
-    <div class="card-label" style="text-align:left;margin-bottom:12px">Points per approved day — goals appear here after their first sync; leave blank to use the default Forfeit goal score</div>
+    <div class="card-label" style="text-align:left;margin-bottom:12px">For each goal: ✅ points you earn on an approved day, ❌ points you lose on a missed day. Leave blank to use the defaults above. If a missed day is later approved, the points come back.</div>
     <div id="forfeit-scores-list" style="display:flex;flex-direction:column;gap:12px"></div>
     <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
@@ -1301,6 +1303,12 @@
   // ── Demo helpers ───────────────────────────────────────────────────────────
   async function demoComplete() {
     await fetch("/api/demo/complete", { method: "POST" });
+    loadScore();
+  }
+  async function demoForfeitMiss() {
+    const r = await fetch("/api/demo/forfeit-miss", { method: "POST" }).then(x => x.json());
+    if (r.ok) showToast(`❌ Missed Forfeit goal: ${r.name} (−${r.penalty} pts)`);
+    else showToast("All sample Forfeit goals are already missed today");
     loadScore();
   }
   async function demoReset() {
@@ -1852,10 +1860,17 @@
     if (!goals.length) {
       container.innerHTML = `<div class="cfg-sub">No Forfeit goals synced yet.</div>`; return;
     }
+    const defaultPenalty = parseFloat(document.getElementById("cfg-forfeit-missed").value) || 0;
     container.innerHTML = goals.map(g => `<div class="cfg-row">
         <span class="cfg-label">🎯 ${escHtml(g.name)}</span>
-        <input data-forfeit-goal="${escHtml(g.id)}" type="number" min="0" step="0.1" class="cfg-input"
-               placeholder="${defaultValue}" value="${g.value ?? ""}" />
+        <span style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+          <span class="cfg-sub">✅</span>
+          <input data-forfeit-goal="${escHtml(g.id)}" type="number" min="0" step="0.1" class="cfg-input"
+                 placeholder="${defaultValue}" value="${g.value ?? ""}" title="Points on an approved day" />
+          <span class="cfg-sub">❌</span>
+          <input data-forfeit-penalty="${escHtml(g.id)}" type="number" min="0" step="0.1" class="cfg-input"
+                 placeholder="${defaultPenalty}" value="${g.penalty ?? ""}" title="Points lost on a missed day" />
+        </span>
       </div>`).join("");
   }
 
@@ -1863,6 +1878,14 @@
     const result = {};
     document.querySelectorAll("#forfeit-scores-list [data-forfeit-goal]").forEach(el => {
       result[el.dataset.forfeitGoal] = el.value === "" ? null : (parseFloat(el.value) || 0);
+    });
+    return result;
+  }
+
+  function collectForfeitPenalties() {
+    const result = {};
+    document.querySelectorAll("#forfeit-scores-list [data-forfeit-penalty]").forEach(el => {
+      result[el.dataset.forfeitPenalty] = el.value === "" ? null : (parseFloat(el.value) || 0);
     });
     return result;
   }
@@ -1880,6 +1903,7 @@
     document.getElementById("cfg-habit").value         = s.habit         ?? 1.0;
     document.getElementById("cfg-habit-important").value = s.habit_important ?? 1.5;
     document.getElementById("cfg-forfeit").value       = s.forfeit_goal  ?? 2.0;
+    document.getElementById("cfg-forfeit-missed").value = s.forfeit_missed ?? 2.0;
     document.getElementById("cfg-habit-low-enabled").checked = data.habit_low_completion_bonus_enabled ?? false;
     document.getElementById("cfg-habit-low-threshold").value = data.habit_low_completion_threshold ?? 15;
     document.getElementById("cfg-habit-low-bonus").value     = data.habit_low_completion_bonus ?? 0.8;
@@ -1912,6 +1936,7 @@
       habit:                       parseFloat(document.getElementById("cfg-habit").value)          || 0,
       habit_important:             parseFloat(document.getElementById("cfg-habit-important").value) || 0,
       forfeit_goal:                parseFloat(document.getElementById("cfg-forfeit").value)        || 0,
+      forfeit_missed:              parseFloat(document.getElementById("cfg-forfeit-missed").value) || 0,
       ...collectFocusScores(),
     };
     const payload = {
@@ -1923,6 +1948,7 @@
       inactivity_grace_days: parseInt(document.getElementById("cfg-inactivity-grace").value) || 7,
       inactivity_penalty_percent: parseInt(document.getElementById("cfg-inactivity-percent").value) || 25,
       forfeit_goal_values: collectForfeitScores(),
+      forfeit_goal_penalties: collectForfeitPenalties(),
       habit_low_completion_bonus_enabled: document.getElementById("cfg-habit-low-enabled").checked,
       habit_low_completion_threshold: parseFloat(document.getElementById("cfg-habit-low-threshold").value) || 0,
       habit_low_completion_bonus: parseFloat(document.getElementById("cfg-habit-low-bonus").value) || 0,
@@ -2250,7 +2276,7 @@
   function renderTransactions(txns) {
     const el = document.getElementById("txn-list");
     if (!txns || !txns.length) { el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:0.85rem">No transactions yet</div>`; return; }
-    const typeIcon = { earn:"✅", redeem:"🎁", punish:"💀", inactivity:"☠️", streak_bonus:"🔥", quest:"🗺️", forfeit:"🎯" };
+    const typeIcon = { earn:"✅", redeem:"🎁", punish:"💀", inactivity:"☠️", streak_bonus:"🔥", quest:"🗺️", forfeit:"🎯", forfeit_missed:"❌" };
     el.innerHTML = txns.map(tx => {
       const amtClass = tx.amount > 0 ? "pos" : tx.amount < 0 ? "neg" : "neu";
       const amtStr = tx.amount > 0 ? `+${tx.amount}` : tx.amount < 0 ? `${tx.amount}` : "—";
