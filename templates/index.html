@@ -501,13 +501,15 @@
       body { padding: 28px 32px 64px; }
       .app { max-width: 1180px; }
       header h1 { font-size: 1.35rem; }
-      .tab-bar { max-width: 720px; }
       .tab-btn { font-size: 0.85rem; padding: 10px 6px; }
       .hero-stats { grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; }
       .hero-stats .goal-card { grid-column: auto; }
       .col-title { margin-top: 8px; }
       .hero-card { padding: 18px; }
-      .today-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items:start; }
+      .today-grid { display:block; }
+      .day-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items:stretch; }
+      .day-grid .panel-card { margin-bottom: 0; }
+      #task-list { display:flex; flex-direction:column; }
       .shop-grid { grid-template-columns: 1fr 1fr; }
       .coach-card { padding: 18px 22px; }
       .coach-msg { font-size: 0.95rem; }
@@ -731,6 +733,7 @@
       <button class="btn" id="mood-line-btn" onclick="openMoodModal()">Check in</button>
     </div>
 
+    <div class="day-grid">
     <div class="panel-card">
       <div class="panel-title"><h3>🗺️ Today's quests</h3><small id="quests-count"></small></div>
       <div id="quests-list"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
@@ -740,6 +743,7 @@
       <div class="panel-title"><h3>✅ Done today</h3><small id="done-count"></small></div>
       <div class="task-list" id="task-list"></div>
     </div>
+    </div><!-- end day-grid -->
   </section>
 
 </div>
