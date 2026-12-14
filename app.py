@@ -178,7 +178,7 @@ KEY_PREFIX = "preview:" if VERCEL_ENV == "preview" else ""
 # The sample-data demo is never available on production.
 DEMO_ENABLED = VERCEL_ENV != "production"
 
-GAME_VERSION = 2
+GAME_VERSION = 3  # 2: game layer; 3: no break rewards, trips added
 MAX_STREAK_FREEZES = 2
 STREAK_FREEZE_EVERY = 7          # earn a freeze every 7 days of streak
 
@@ -481,8 +481,19 @@ def migrate_game(w: dict):
     w.setdefault("bonus_date", None)
     w.setdefault("bonus_today", 0.0)
     w.setdefault("goal_hit_date", None)
-    if w.get("game_version", 0) >= GAME_VERSION:
+    version = w.get("game_version", 0)
+    if version >= GAME_VERSION:
         return
+    if version < 2:
+        _migrate_game_layer(w)
+    # Rewards: drop social media and breaks, add real-life treats, give everything a category.
+    _migrate_rewards(w)
+    w["level_seen"] = w.get("level_seen") or level_info(w["xp"] or 0)["level"]
+    w["game_version"] = GAME_VERSION
+
+
+def _migrate_game_layer(w: dict):
+    """XP, recent activity and counters for wallets from before the game layer."""
     # Lifetime XP: everything earned so far = what's left + what was spent.
     spent = sum(-t.get("amount", 0) for t in w.get("transactions", [])
                 if t.get("type") in ("redeem",) and t.get("amount", 0) < 0)
@@ -505,7 +516,10 @@ def migrate_game(w: dict):
         stats["habits"] = stats.get("habits", 0) + len(st.get("habits", []))
         stats["focus"] = stats.get("focus", 0) + len(st.get("focuses", []))
     w["active_dates"] = sorted(w["active_dates"])[-60:]
-    # Rewards: drop social media and breaks, add real-life treats, give everything a category.
+    w["level_seen"] = level_info(w["xp"])["level"]
+
+
+def _migrate_rewards(w: dict):
     kept = [r for r in w.get("rewards", [])
             if not any(word in r.get("name", "").lower() for word in SOCIAL_MEDIA_WORDS)
             and not is_break_reward(r)]
@@ -518,8 +532,6 @@ def migrate_game(w: dict):
         if t["name"].lower() not in names:
             kept.append(dict(t, id=str(uuid.uuid4())))
     w["rewards"] = kept
-    w["level_seen"] = level_info(w["xp"])["level"]
-    w["game_version"] = GAME_VERSION
 
 
 def add_points(wallet: dict, amount: float):
