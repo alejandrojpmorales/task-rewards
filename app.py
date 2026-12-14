@@ -99,7 +99,7 @@ REWARD_CATEGORIES = [
     {"id": "wellness", "name": "Self-care",     "emoji": "💆"},
     {"id": "shopping", "name": "Shopping",      "emoji": "🛍️"},
     {"id": "fun",      "name": "Fun & plans",   "emoji": "🎬"},
-    {"id": "break",    "name": "Breaks",        "emoji": "☕"},
+    {"id": "travel",   "name": "Trips & experiences", "emoji": "✈️"},
     {"id": "other",    "name": "Other",         "emoji": "🎁"},
 ]
 REWARD_CATEGORY_IDS = {c["id"] for c in REWARD_CATEGORIES}
@@ -115,11 +115,10 @@ TREAT_REWARDS = [
     {"name": "Small buy (book, plant, up to 15 €)", "cost": 40,  "category": "shopping", "emoji": "📚"},
     {"name": "Something from my wishlist (up to 50 €)", "cost": 120, "category": "shopping", "emoji": "🛍️"},
     {"name": "Cinema, concert or a plan out",    "cost": 50,  "category": "fun",      "emoji": "🎟️"},
+    {"name": "Trip or special experience",       "cost": 250, "category": "travel",   "emoji": "✈️"},
 ]
 
 DEFAULT_REWARDS = [
-    {"id": str(uuid.uuid4()), "name": "5 min break",         "cost": 1,  "category": "break", "emoji": "☕", "unlock_minutes": 5},
-    {"id": str(uuid.uuid4()), "name": "5 min break + snack", "cost": 2,  "category": "break", "emoji": "🍪", "unlock_minutes": 5},
     {"id": str(uuid.uuid4()), "name": "30 min walk",         "cost": 8,  "category": "wellness", "emoji": "🚶"},
     {"id": str(uuid.uuid4()), "name": "Full movie",          "cost": 20, "category": "fun", "emoji": "🎬"},
 ] + [dict(r, id=str(uuid.uuid4())) for r in TREAT_REWARDS]
@@ -128,10 +127,17 @@ DEFAULT_REWARDS = [
 SOCIAL_MEDIA_WORDS = ("social", "instagram", "tiktok", "twitter", "reels", "redes",
                       "facebook", "scroll", "threads", "x.com")
 
+def is_break_reward(r: dict) -> bool:
+    """Breaks are for mental health, not something to earn, so they are not rewards."""
+    n = r.get("name", "").lower()
+    return (r.get("unlock_minutes") or 0) > 0 or r.get("category") == "break" or \
+        any(w in n for w in ("break", "pausa", "descanso"))
+
+
 def guess_category(name: str) -> str:
     n = name.lower()
-    if "break" in n or "pausa" in n or "descanso" in n:
-        return "break"
+    if any(w in n for w in ("trip", "travel", "viaje", "experience", "experiencia", "getaway", "escapada")):
+        return "travel"
     if any(w in n for w in ("movie", "tv", "youtube", "gaming", "game", "cine", "peli", "concert")):
         return "fun"
     if any(w in n for w in ("massage", "masaje", "walk", "bath", "spa", "nap", "siesta")):
@@ -490,12 +496,14 @@ def migrate_game(w: dict):
         stats["habits"] = stats.get("habits", 0) + len(st.get("habits", []))
         stats["focus"] = stats.get("focus", 0) + len(st.get("focuses", []))
     w["active_dates"] = sorted(w["active_dates"])[-60:]
-    # Rewards: drop social media, add real-life treats, give everything a category.
+    # Rewards: drop social media and breaks, add real-life treats, give everything a category.
     kept = [r for r in w.get("rewards", [])
-            if not any(word in r.get("name", "").lower() for word in SOCIAL_MEDIA_WORDS)]
+            if not any(word in r.get("name", "").lower() for word in SOCIAL_MEDIA_WORDS)
+            and not is_break_reward(r)]
     names = {r.get("name", "").lower() for r in kept}
     for r in kept:
-        r.setdefault("category", guess_category(r.get("name", "")))
+        if r.get("category") not in REWARD_CATEGORY_IDS:
+            r["category"] = guess_category(r.get("name", ""))
         r.setdefault("emoji", next((c["emoji"] for c in REWARD_CATEGORIES if c["id"] == r["category"]), "🎁"))
     for t in TREAT_REWARDS:
         if t["name"].lower() not in names:

@@ -471,6 +471,24 @@
     .mood-legend { display:flex; flex-wrap:wrap; gap: 10px; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
     .mood-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
 
+    .coach-date { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2px; }
+    .hero-stats { grid-template-columns: 1fr 1fr; }
+    .hero-stats .goal-card { grid-column: 1 / -1; flex-direction: row; align-items: center; text-align: left; gap: 16px; }
+    .goal-text { display:flex; flex-direction:column; gap: 4px; min-width:0; }
+    .goal-big { font-size: 1rem; font-weight: 700; }
+    .col-title { display:flex; align-items:center; gap:8px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 18px 2px 10px; }
+    .col-num { width: 20px; height: 20px; border-radius: 50%; background: var(--surface2); border:1px solid var(--border); display:inline-flex; align-items:center; justify-content:center; font-size: 0.7rem; color: var(--text); }
+    .mood-line { display:flex; align-items:center; gap: 12px; background: var(--surface); border:1px solid var(--border); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; }
+    .mood-line.unset { border-color: rgba(124,106,247,0.55); background: rgba(124,106,247,0.08); }
+    .mood-line-emoji { font-size: 1.8rem; }
+    .mood-line-text { flex:1; min-width:0; display:flex; flex-direction:column; gap: 4px; align-items:flex-start; font-size: 0.88rem; }
+    .mood-line .stat-chip { padding: 2px 10px; font-size: 0.72rem; }
+    .wallet-card { background: linear-gradient(135deg, rgba(240,192,64,0.10), var(--surface) 60%); border-color: rgba(240,192,64,0.35); }
+    .wallet-top { display:flex; align-items:center; gap: 12px; }
+    .savings-box { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+    .today-grid .task-list { margin: 0; }
+    .today-grid .panel-card .task-item { background: var(--surface2); }
+
     /* ── Desktop ─────────────────────────────────────────────────── */
     @media (min-width: 960px) {
       body { padding: 28px 32px 64px; }
@@ -478,13 +496,15 @@
       header h1 { font-size: 1.35rem; }
       .tab-bar { max-width: 720px; }
       .tab-btn { font-size: 0.85rem; padding: 10px 6px; }
-      .hero-stats { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .hero-stats { grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; }
+      .hero-stats .goal-card { grid-column: auto; }
+      .col-title { margin-top: 8px; }
       .hero-card { padding: 18px; }
       .today-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items:start; }
       .shop-grid { grid-template-columns: 1fr 1fr; }
       .coach-card { padding: 18px 22px; }
       .coach-msg { font-size: 0.95rem; }
-      #panel-tasks .task-list, #task-list { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      #panel-tasks .task-list { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       .history-grid { display:grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items:start; }
       #panel-settings { columns: 2; column-gap: 22px; }
       #panel-settings .card, #panel-settings .sf-settings-card { break-inside: avoid; }
@@ -536,7 +556,7 @@
 <!-- Mood check-in (asked once a day when you open the app) -->
 <div id="mood-modal" class="modal-overlay mood-modal" style="display:none">
   <div class="modal-box" style="max-width:420px">
-    <div class="modal-title">Hi! How are you feeling today?</div>
+    <div class="modal-title" id="mood-modal-title">Hi! How are you feeling today?</div>
     <div class="modal-body" style="margin-bottom:0">Tougher days earn more points, so be honest. You can change it later.</div>
     <div class="mood-row">
       <button class="mood-btn" onclick="pickMoodFromModal('awesome')"><span class="mood-emoji">🤩</span>Awesome</button>
@@ -604,18 +624,34 @@
   <div class="msg" id="weekly-msg"></div>
 </div>
 
-<!-- Coach -->
+<!-- 1. Where you stand today -->
 <div class="coach-card">
   <div class="coach-avatar">🦊</div>
   <div class="coach-body">
+    <div class="coach-date" id="date-badge">—</div>
     <div class="coach-title" id="coach-title">Hi!</div>
     <div class="coach-msg" id="coach-msg">Loading your progress…</div>
   </div>
   <button class="icon-btn" id="refresh-btn" onclick="loadScore()" title="Refresh"><span id="refresh-icon">↻</span></button>
 </div>
 
-<!-- Hero stats -->
+<!-- 2. Progress: today → streak → level -->
 <div class="hero-stats">
+  <div class="hero-card goal-card" id="goal-card">
+    <div class="ring-wrap">
+      <svg width="92" height="92" viewBox="0 0 92 92">
+        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6ff7"/><stop offset="1" stop-color="#00c9ad"/></linearGradient></defs>
+        <circle class="ring-bg" cx="46" cy="46" r="38" fill="none" stroke-width="9"/>
+        <circle class="ring-fg" id="goal-ring" cx="46" cy="46" r="38" fill="none" stroke-width="9" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
+      </svg>
+      <div class="ring-center"><b id="today-score">—</b><span id="goal-label">of 8</span></div>
+    </div>
+    <div class="goal-text">
+      <div class="hero-label">Today</div>
+      <div class="goal-big" id="goal-big">—</div>
+      <div class="hero-foot" id="task-count">nothing yet</div>
+    </div>
+  </div>
   <div class="hero-card streak-card none" id="streak-card">
     <div class="hero-top"><span class="flame">🔥</span><span class="hero-num" id="streak-num">0</span></div>
     <div class="hero-label" id="streak-label">day streak</div>
@@ -630,59 +666,56 @@
     <div class="xp-track"><div class="xp-fill" id="xp-bar"></div></div>
     <div class="hero-foot" id="xp-next"></div>
   </div>
-  <div class="hero-card goal-card" id="goal-card">
-    <div class="ring-wrap">
-      <svg width="92" height="92" viewBox="0 0 92 92">
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6ff7"/><stop offset="1" stop-color="#00c9ad"/></linearGradient></defs>
-        <circle class="ring-bg" cx="46" cy="46" r="38" fill="none" stroke-width="9"/>
-        <circle class="ring-fg" id="goal-ring" cx="46" cy="46" r="38" fill="none" stroke-width="9" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
-      </svg>
-      <div class="ring-center"><b id="today-score">—</b><span id="goal-label">of 8</span></div>
-    </div>
-    <div class="hero-label">earned today</div>
-    <div class="hero-foot" id="task-count">nothing yet</div>
-  </div>
-  <div class="hero-card wallet-card">
-    <div class="hero-top"><span style="font-size:1.8rem">🪙</span><span class="hero-num gold" id="balance">—</span></div>
-    <div class="hero-label" id="balance-cap-label">points to spend</div>
-    <div class="hero-foot" id="bonus-line"></div>
-  </div>
-</div>
-
-<div class="chips-row">
-  <div class="stat-chip multiplier" id="multiplier-chip" style="display:none"></div>
-  <div class="break-counter-chip" id="break-counter-chip" style="display:none"></div>
-  <div class="date-badge" id="date-badge">—</div>
 </div>
 
 <div class="today-grid">
-  <div>
-    <!-- Daily quests -->
+  <!-- 3. Your day: mood → what to do → what you did -->
+  <section>
+    <div class="col-title"><span class="col-num">1</span> Your day</div>
+
+    <div class="mood-line" id="mood-line">
+      <span class="mood-line-emoji" id="mood-line-emoji">🙂</span>
+      <div class="mood-line-text"><b id="mood-line-title">How are you feeling today?</b>
+        <span class="stat-chip multiplier" id="multiplier-chip" style="display:none"></span></div>
+      <button class="btn" id="mood-line-btn" onclick="openMoodModal()">Check in</button>
+    </div>
+
     <div class="panel-card">
-      <div class="panel-title"><h3>🗺️ Daily quests</h3><small id="quests-count"></small></div>
+      <div class="panel-title"><h3>🗺️ Today's quests</h3><small id="quests-count"></small></div>
       <div id="quests-list"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
     </div>
 
-    <!-- Mood card -->
-    <div class="mood-card">
-      <div class="mood-card-label">How are you feeling today?</div>
-      <div class="mood-row">
-        <button class="mood-btn" data-mood="awesome" onclick="selectMood('awesome')"><span class="mood-emoji">🤩</span>Awesome</button>
-        <button class="mood-btn" data-mood="good"    onclick="selectMood('good')"   ><span class="mood-emoji">😊</span>Good</button>
-        <button class="mood-btn" data-mood="fine"    onclick="selectMood('fine')"   ><span class="mood-emoji">😐</span>Fine</button>
-        <button class="mood-btn" data-mood="bad"     onclick="selectMood('bad')"    ><span class="mood-emoji">😔</span>Bad</button>
-        <button class="mood-btn" data-mood="terrible" onclick="selectMood('terrible')"><span class="mood-emoji">😩</span>Terrible</button>
+    <div class="panel-card">
+      <div class="panel-title"><h3>✅ Done today</h3><small id="done-count"></small></div>
+      <div class="task-list" id="task-list"></div>
+    </div>
+  </section>
+
+  <!-- 4. Your rewards: points → saving for → shop -->
+  <section>
+    <div class="col-title"><span class="col-num">2</span> Your rewards</div>
+
+    <div class="panel-card wallet-card">
+      <div class="wallet-top">
+        <span style="font-size:1.8rem">🪙</span>
+        <div><div class="hero-num gold" id="balance">—</div><div class="hero-label" id="balance-cap-label">points to spend</div></div>
+        <div class="break-counter-chip" id="break-counter-chip" style="display:none;margin-left:auto"></div>
+      </div>
+      <div class="hero-foot" id="bonus-line" style="margin-top:6px"></div>
+
+      <div class="savings-box" id="next-reward-wrap" style="display:none">
+        <div class="panel-title" style="margin-bottom:0"><small>🎯 SAVING FOR</small>
+          <span class="reward-picker-wrap">
+            <button class="next-reward-pick" id="next-reward-pick-btn" onclick="toggleRewardPicker()">change ▾</button>
+            <div class="reward-picker-dropdown" id="reward-picker-dropdown" style="display:none;right:0"></div>
+          </span>
+        </div>
+        <div class="savings-name" id="next-reward-label">—</div>
+        <div class="progress-track" style="height:12px"><div class="progress-fill reward" id="next-reward-bar" style="width:0%"></div></div>
+        <div class="savings-meta"><span id="next-reward-pts"></span><span id="next-reward-eta"></span></div>
       </div>
     </div>
 
-    <!-- Completed today -->
-    <div class="section-header" style="margin-top:8px">
-      <div class="section-title">Completed today</div>
-    </div>
-    <div class="task-list" id="task-list"></div>
-  </div>
-
-  <div>
     <!-- Special reward password reveal -->
     <div id="sf-reveal-card" class="sf-card" style="display:none">
       <div class="sf-card-header">
@@ -699,22 +732,8 @@
       </div>
     </div>
 
-    <!-- Saving for -->
-    <div class="panel-card savings-card" id="next-reward-wrap" style="display:none">
-      <div class="panel-title" style="margin-bottom:0"><small>🎯 SAVING FOR</small>
-        <span class="reward-picker-wrap">
-          <button class="next-reward-pick" id="next-reward-pick-btn" onclick="toggleRewardPicker()">change ▾</button>
-          <div class="reward-picker-dropdown" id="reward-picker-dropdown" style="display:none;right:0"></div>
-        </span>
-      </div>
-      <div class="savings-name" id="next-reward-label">—</div>
-      <div class="progress-track" style="height:12px"><div class="progress-fill reward" id="next-reward-bar" style="width:0%"></div></div>
-      <div class="savings-meta"><span id="next-reward-pts"></span><span id="next-reward-eta"></span></div>
-    </div>
-
-    <!-- Treat shop -->
-    <div class="section-header">
-      <div class="section-title">🛍️ Treat shop</div>
+    <div class="section-header" style="margin-top:6px">
+      <div class="section-title">🛍️ Treat shop · tap one to redeem</div>
       <button class="btn" id="edit-btn" onclick="toggleEdit()">Edit</button>
     </div>
     <div class="rewards-list" id="rewards-list"></div>
@@ -724,7 +743,6 @@
       <button class="btn btn-danger" onclick="cancelEdit()">Cancel</button>
     </div>
 
-    <!-- Punishments (tucked away) -->
     <details class="punish-details">
       <summary>Punishments</summary>
       <div class="section-header">
@@ -738,7 +756,7 @@
         <button class="btn btn-danger" onclick="cancelPunishEdit()">Cancel</button>
       </div>
     </details>
-  </div>
+  </section>
 </div>
 
 </div><!-- end panel-today -->
@@ -781,6 +799,8 @@
 <div id="panel-history" style="display:none">
 <div class="history-grid">
 <div>
+  <!-- Weekly wrap hero card -->
+  <div id="weekly-wrap" style="margin-bottom:20px"></div>
   <!-- Mood over time -->
   <div class="panel-card mood-panel">
     <div class="panel-title"><h3>😊 Mood over time</h3>
@@ -792,8 +812,6 @@
     </div>
     <div id="mood-chart-wrap"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
   </div>
-  <!-- Weekly wrap hero card -->
-  <div id="weekly-wrap" style="margin-bottom:20px"></div>
 
   <!-- 14-day stat chips (streak / best / avg) -->
   <div id="streak-summary" style="margin-bottom:16px"></div>
@@ -997,7 +1015,7 @@
       const mulChip = document.getElementById("multiplier-chip");
       renderMood(data.today_mood);
       if (data.today_mood) {
-        mulChip.textContent = `${MOOD_LABELS[data.today_mood]} mood · ${mul}× points`;
+        mulChip.textContent = `${mul}× points on tasks today`;
         mulChip.style.display = "";
       } else if (mul > 1) {
         mulChip.textContent = `⚡ ${mul}× multiplier`;
@@ -1090,6 +1108,8 @@
     if (d.focus_count) parts.push(`${d.focus_count} pomo${d.focus_count !== 1 ? "s" : ""}`);
     if (d.forfeit_count) parts.push(`${d.forfeit_count} Forfeit`);
     document.getElementById("task-count").textContent = parts.join(" · ") || "nothing yet";
+    document.getElementById("goal-big").textContent = total >= goal ? "Daily goal reached 🎉" : `${fmt(goal - total)} pts to your goal`;
+    document.getElementById("done-count").textContent = (d.items || []).length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} · ${fmt(total)} pts` : "";
 
     document.getElementById("balance").textContent = fmt(d.balance);
     document.getElementById("balance-cap-label").textContent = d.balance_cap ? `points to spend (max ${d.balance_cap})` : "points to spend";
@@ -1590,10 +1610,17 @@
   // ── Mood ───────────────────────────────────────────────────────────────────
   const MOOD_LABELS = { awesome:"Awesome", good:"Good", fine:"Fine", bad:"Bad", terrible:"Terrible" };
 
+  const MOOD_FACE = { awesome: "🤩", good: "😊", fine: "😐", bad: "😔", terrible: "😩" };
   function renderMood(todayMood) {
-    document.querySelectorAll(".mood-btn").forEach(btn => {
-      btn.classList.toggle("selected", btn.dataset.mood === todayMood);
-    });
+    const line = document.getElementById("mood-line");
+    line.classList.toggle("unset", !todayMood);
+    document.getElementById("mood-line-emoji").textContent = todayMood ? MOOD_FACE[todayMood] : "🙂";
+    document.getElementById("mood-line-title").textContent = todayMood ? `Feeling ${MOOD_LABELS[todayMood].toLowerCase()} today` : "How are you feeling today?";
+    document.getElementById("mood-line-btn").textContent = todayMood ? "Change" : "Check in";
+  }
+  function openMoodModal() {
+    document.getElementById("mood-modal-title").textContent = lastScore && lastScore.today_mood ? "How are you feeling now?" : "Hi! How are you feeling today?";
+    document.getElementById("mood-modal").style.display = "flex";
   }
 
   async function selectMood(mood) {
@@ -1606,7 +1633,7 @@
     renderMood(mood);
     const mul = data.active_multiplier;
     const mulChip = document.getElementById("multiplier-chip");
-    mulChip.textContent = `${MOOD_LABELS[mood]} mood · ${mul}× points`;
+    mulChip.textContent = `${mul}× points on tasks today`;
     mulChip.style.display = "";
     showToast(`Mood set to ${MOOD_LABELS[mood]} · ${mul}× points today`);
     loadScore();
@@ -1614,7 +1641,8 @@
 
   function updateBreakChip(breaksToday, maxBreaks) {
     const chip = document.getElementById("break-counter-chip");
-    if (maxBreaks == null) { chip.style.display = "none"; return; }
+    const hasBreaks = currentRewards.some(r => (r.unlock_minutes || 0) > 0);
+    if (maxBreaks == null || !hasBreaks) { chip.style.display = "none"; return; }
     chip.style.display = "";
     chip.textContent = `☕ ${breaksToday ?? 0}/${maxBreaks} breaks`;
   }
@@ -1749,7 +1777,7 @@
   function renderItems(items) {
     const list = document.getElementById("task-list");
     if (!items || !items.length) {
-      list.innerHTML = `<div class="empty-state"><div class="emoji">🎯</div><p>No completed tasks yet today.<br>Go crush it!</p></div>`; return;
+      list.innerHTML = `<div class="empty-state"><div class="emoji">🎯</div><p>Nothing yet today.<br>One small task is a great start.</p></div>`; return;
     }
     list.innerHTML = items.map(t => {
       const badges = [];
