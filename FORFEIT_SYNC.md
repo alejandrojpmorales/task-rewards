@@ -49,3 +49,17 @@ Claude task that has the Overlord connector enabled:
 > to `https://<your-app>/api/forfeit/sync` with header
 > `Authorization: Bearer <FORFEIT_SYNC_TOKEN>`. Report what was credited
 > and skipped. Never submit evidence or change anything in Forfeit.
+
+## Edge Config bridge (current setup)
+
+A scheduled routine reads Forfeit and writes the results to the Edge Config store
+`task-rewards-forfeit`, item `forfeit_goals`:
+
+```json
+{"updated_at": "2026-12-14T21:30:00Z",
+ "goals": [{"goal_id": "...", "name": "...", "date": "YYYY-MM-DD", "status": "approved|failed|needsToSubmit"}]}
+```
+
+The app reads that item (env var `EDGE_CONFIG`, production only) when `/api/score`
+runs, at most every 5 minutes, and only processes it when `updated_at` changes.
+Each goal and day is credited or penalised once, so re-sending is safe.

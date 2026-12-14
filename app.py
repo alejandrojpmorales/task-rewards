@@ -92,6 +92,11 @@ UPSTASH_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN")
 # goals are pushed to /api/forfeit/sync instead of being pulled)
 FORFEIT_SYNC_TOKEN = os.environ.get("FORFEIT_SYNC_TOKEN")
 FORFEIT_SYNC_MAX_DAYS_BACK = 7
+# Edge Config connection string (https://edge-config.vercel.com/ecfg_...?token=...).
+# A routine writes Forfeit results to the "forfeit_goals" item; the app reads it.
+EDGE_CONFIG = os.environ.get("EDGE_CONFIG")
+FORFEIT_EDGE_KEY = "forfeit_goals"
+FORFEIT_EDGE_CHECK_SECONDS = 300
 # Forfeit statuses that count as a missed goal day (penalised once per goal and day)
 FORFEIT_MISSED_STATUSES = {"failed", "fail", "missed", "rejected", "expired"}
 
@@ -1286,6 +1291,7 @@ def logout():
 def get_score():
     if "access_token" not in session:
         return jsonify({"error": "not_authenticated"}), 401
+    pull_forfeit_from_edge()
 
     today = game_today()
     state = load_state(today)
@@ -1966,13 +1972,20 @@ def forfeit_sync():
         return jsonify({"error": "unauthorized"}), 401
 
     data = request.get_json(silent=True) or {}
+    return jsonify(process_forfeit_goals(data.get("goals", [])))
+
+
+def process_forfeit_goals(goals, wallet=None):
+    """Credit approved goals, penalise missed ones. Safe to repeat."""
     today = game_today()
     oldest = (date.fromisoformat(today) - timedelta(days=FORFEIT_SYNC_MAX_DAYS_BACK)).isoformat()
-    wallet = load_wallet()
+    wallet = wallet or load_wallet()
     states = {}
     credited, skipped, penalized, refunded = [], [], [], []
 
-    for g in data.get("goals", []):
+    for g in goals or []:
+        if not isinstance(g, dict):
+            continue
         goal_id = str(g.get("goal_id") or "").strip()
         name = str(g.get("name") or "Forfeit goal").strip()
         day = str(g.get("date") or today)
@@ -2041,8 +2054,49 @@ def forfeit_sync():
             wallet["balance"] = float(cap)
 
     save_wallet(wallet)
-    return jsonify({"credited": credited, "penalized": penalized, "refunded": refunded,
-                    "skipped": skipped, "balance": wallet["balance"]})
+    return {"credited": credited, "penalized": penalized, "refunded": refunded,
+            "skipped": skipped, "balance": wallet["balance"]}
+
+
+def _edge_item_url(key):
+    """https://edge-config.vercel.com/<id>?token=<t>  ->  .../<id>/item/<key>?token=<t>"""
+    from urllib.parse import urlsplit, urlunsplit
+    parts = urlsplit(EDGE_CONFIG)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/") + f"/item/{key}", parts.query, ""))
+
+
+def pull_forfeit_from_edge():
+    """Read Forfeit results the routine wrote to Edge Config, at most every few minutes."""
+    if not EDGE_CONFIG or session.get("demo"):
+        return None
+    wallet = load_wallet()
+    now = datetime.now(timezone.utc)
+    last = wallet.get("forfeit_edge_checked_at")
+    try:
+        if last and (now - datetime.fromisoformat(last)).total_seconds() < FORFEIT_EDGE_CHECK_SECONDS:
+            return None
+    except ValueError:
+        pass
+    wallet["forfeit_edge_checked_at"] = now.isoformat()
+    try:
+        r = requests.get(_edge_item_url(FORFEIT_EDGE_KEY), timeout=4)
+        if r.status_code != 200:
+            save_wallet(wallet)
+            return None
+        item = r.json() or {}
+    except Exception:
+        save_wallet(wallet)
+        return None
+    stamp = str(item.get("updated_at") or "")
+    if stamp and stamp == wallet.get("forfeit_edge_seen"):
+        save_wallet(wallet)
+        return None
+    result = process_forfeit_goals(item.get("goals") or [], wallet)
+    wallet = load_wallet()
+    wallet["forfeit_edge_seen"] = stamp
+    wallet["forfeit_edge_checked_at"] = now.isoformat()
+    save_wallet(wallet)
+    return result
 
 
 @app.route("/api/habits/map")
