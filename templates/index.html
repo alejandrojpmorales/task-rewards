@@ -518,6 +518,43 @@
       #panel-settings .section-title { break-after: avoid; }
       .modal-box { max-width: 380px; }
     }
+
+    /* ── Light, calm theme (fewer colours, flat panels, little motion) ── */
+    :root {
+      color-scheme: light;
+      --bg: #f6f5f2; --surface: #ffffff; --surface2: #f1f0ec; --border: #e3e1da;
+      --accent: #5b54d6; --accent2: #5b54d6; --text: #27262c; --muted: #6d6b74;
+      --gold: #a8690f; --green: #2f855a; --red: #c0392b; --orange: #c0620c;
+    }
+    body { background: var(--bg); color: var(--text); }
+    .card, .hero-card, .panel-card, .shop-item, .task-item, .reward-item, .history-day, .mood-card, .sf-settings-card {
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .coach-card, .wallet-card, .wallet-mini, .savings-card, .sf-card, .mood-line.unset,
+    .streak-card.done, .streak-card.frozen, .goal-card.hit, .ww-card {
+      background: var(--surface) !important; border: 1px solid var(--border) !important; }
+    .coach-msg { color: var(--muted); }
+    .coach-avatar, .streak-card.done .flame { animation: none; }
+    .level-badge { background: var(--accent); box-shadow: none; }
+    .xp-fill, .progress-fill.goal, .history-day .hbar-fill, .quest-bar div { background: var(--accent); }
+    .progress-fill.reward, .shop-mini div { background: var(--gold); }
+    .quest.done .quest-bar div { background: var(--green); }
+    .card-value.earned { background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
+    .wd.on i { background: var(--orange); border-color: var(--orange); color: #fff; }
+    .wd.frz i { background: #e6effb; border-color: #8fb3e6; }
+    .wd.today i { box-shadow: 0 0 0 2px rgba(91,84,214,0.45); }
+    .shop-item.ready { border-color: rgba(168,105,15,0.45); box-shadow: none; }
+    .shop-item:hover { transform: none; }
+    .stat-chip.multiplier { background: rgba(91,84,214,0.06); border-color: rgba(91,84,214,0.3); }
+    .modal-overlay { background: rgba(30,30,40,0.35); }
+    .reward-picker-dropdown { box-shadow: 0 6px 20px rgba(0,0,0,0.12); background: var(--surface); }
+    .reward-picker-dropdown button:hover { background: var(--surface2); }
+    .float-pts { text-shadow: none; }
+    .ww-stat, .ww-detail-pill { background: var(--surface2); }
+    .demo-bar { background: #eef7f5; color: #23766a; border-color: #9fd3c9; }
+    .badge-card.unlocked { border-color: rgba(168,105,15,0.4); }
+    .mood-btn.selected .mood-emoji { filter: none; }
+    .badge-habit { color: #6d4fc2; } .badge-focus { color: #b45309; } .badge-forfeit { color: #2f855a; } .badge-pomo { color: #2a7f74; }
+    .sf-password-display { background: var(--surface2); }
   </style>
 </head>
 <body>
@@ -649,7 +686,7 @@
   <div class="hero-card goal-card" id="goal-card">
     <div class="ring-wrap">
       <svg width="92" height="92" viewBox="0 0 92 92">
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6ff7"/><stop offset="1" stop-color="#00c9ad"/></linearGradient></defs>
+        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b54d6"/><stop offset="1" stop-color="#5b54d6"/></linearGradient></defs>
         <circle class="ring-bg" cx="46" cy="46" r="38" fill="none" stroke-width="9"/>
         <circle class="ring-fg" id="goal-ring" cx="46" cy="46" r="38" fill="none" stroke-width="9" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
       </svg>
@@ -2177,7 +2214,7 @@
   // ── Mood over time ─────────────────────────────────────────────────────────
   const MOOD_LEVEL = { awesome: 5, good: 4, fine: 3, bad: 2, terrible: 1 };
   const MOOD_EMOJI = { awesome: "🤩", good: "😊", fine: "😐", bad: "😔", terrible: "😩" };
-  const MOOD_COLOR = { awesome: "#4ade80", good: "#00c9ad", fine: "#f0c040", bad: "#fb923c", terrible: "#f87171" };
+  const MOOD_COLOR = { awesome: "#2f9e5e", good: "#2a9d8f", fine: "#d4a017", bad: "#e07b39", terrible: "#d9534f" };
   let moodRange = 30;
 
   async function loadMoods(days) {
@@ -2200,7 +2237,7 @@
     let svg = `<svg class="mood-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mood per day">`;
     ["awesome", "good", "fine", "bad", "terrible"].forEach(m => {
       const yy = y(MOOD_LEVEL[m]);
-      svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/>`;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(0,0,0,0.07)"/>`;
       svg += `<text x="${L - 8}" y="${yy + 5}" font-size="14" text-anchor="end">${MOOD_EMOJI[m]}</text>`;
     });
     let path = "", prev = false;
@@ -2208,7 +2245,7 @@
       if (d.mood) { path += `${prev ? "L" : "M"}${x(i).toFixed(1)},${y(MOOD_LEVEL[d.mood]).toFixed(1)} `; prev = true; }
       else prev = false;
     });
-    svg += `<path d="${path}" fill="none" stroke="rgba(124,111,247,0.7)" stroke-width="2" stroke-linejoin="round"/>`;
+    svg += `<path d="${path}" fill="none" stroke="rgba(91,84,214,0.6)" stroke-width="2" stroke-linejoin="round"/>`;
     const r = n > 60 ? 3 : 5;
     days.forEach((d, i) => {
       if (!d.mood) return;
