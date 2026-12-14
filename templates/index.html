@@ -14,8 +14,9 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg); color: var(--text); min-height: 100vh;
-      padding: 16px; padding-bottom: 48px; max-width: 480px; margin: 0 auto;
+      padding: 16px; padding-bottom: 48px;
     }
+    .app { max-width: 480px; margin: 0 auto; }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-top: 8px; }
     header h1 { font-size: 1.1rem; font-weight: 600; color: var(--accent); }
 
@@ -340,9 +341,160 @@
     .cfg-row { display: flex; justify-content: space-between; align-items: center; }
     .cfg-label { font-size: 0.9rem; }
     .cfg-sub { font-size: 0.75rem; color: var(--muted); }
+
+    /* ── Game layer ─────────────────────────────────────────────── */
+    .demo-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+      background: rgba(0,201,173,0.08); border:1px dashed rgba(0,201,173,0.5); color: var(--accent2);
+      border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; }
+    .demo-bar .btn { font-size: 0.78rem; padding: 6px 10px; }
+    .coach-card { display:flex; gap:14px; align-items:center; background: linear-gradient(135deg, rgba(124,106,247,0.18), rgba(0,201,173,0.10));
+      border:1px solid rgba(124,106,247,0.45); border-radius: 20px; padding: 14px 16px; margin-bottom: 14px; }
+    .coach-avatar { font-size: 2.2rem; line-height:1; animation: bob 3s ease-in-out infinite; flex-shrink:0; }
+    @keyframes bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+    .coach-body { flex:1; min-width:0; }
+    .coach-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 3px; }
+    .coach-msg { font-size: 0.86rem; color: #c9c9de; line-height: 1.5; }
+    .icon-btn { background: var(--surface2); border:1px solid var(--border); color: var(--text); width:38px; height:38px;
+      border-radius: 12px; cursor:pointer; font-size:1.05rem; flex-shrink:0; }
+    .icon-btn:hover { border-color: var(--accent); }
+    .icon-btn:disabled { opacity: .5; }
+
+    .hero-stats { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .hero-card { background: var(--surface); border:1px solid var(--border); border-radius: 18px; padding: 14px; display:flex; flex-direction:column; gap:6px; min-width:0; }
+    .hero-top { display:flex; align-items:center; gap:10px; }
+    .hero-num { font-size: 2.1rem; font-weight: 800; line-height: 1; }
+    .hero-num.gold { color: var(--gold); }
+    .hero-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .hero-foot { font-size: 0.75rem; color: var(--muted); margin-top: auto; }
+    .flame { font-size: 1.9rem; transition: filter .3s, transform .3s; }
+    .streak-card.waiting .flame, .streak-card.none .flame { filter: grayscale(1) opacity(.45); }
+    .streak-card.done { border-color: rgba(251,146,60,0.55); background: linear-gradient(160deg, rgba(251,146,60,0.14), var(--surface) 70%); }
+    .streak-card.done .flame { animation: flicker 1.6s ease-in-out infinite; }
+    .streak-card.done .hero-num { color: var(--orange); }
+    .streak-card.frozen { border-color: rgba(96,165,250,0.55); }
+    @keyframes flicker { 0%,100% { transform: scale(1) rotate(-2deg) } 50% { transform: scale(1.12) rotate(2deg) } }
+    .week-dots { display:flex; gap:4px; justify-content:space-between; }
+    .wd { display:flex; flex-direction:column; align-items:center; gap:2px; font-size: 0.58rem; color: var(--muted); }
+    .wd i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border); display:flex; align-items:center; justify-content:center; font-style: normal; font-size: 0.62rem; }
+    .wd.on i { background: var(--orange); border-color: var(--orange); color:#1a1a24; }
+    .wd.frz i { background: rgba(96,165,250,0.25); border-color: #60a5fa; }
+    .wd.today i { box-shadow: 0 0 0 2px rgba(124,106,247,0.7); }
+    .level-badge { width: 46px; height: 46px; border-radius: 14px; display:flex; align-items:center; justify-content:center;
+      font-weight: 800; font-size: 1.3rem; color:#fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 4px 14px rgba(124,106,247,0.35); flex-shrink:0; }
+    .level-title { font-weight: 700; font-size: 1rem; }
+    .xp-track { background: var(--surface2); border-radius: 99px; height: 10px; overflow:hidden; }
+    .xp-fill { height:100%; border-radius:99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); width:0%; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+    .goal-card { align-items:center; text-align:center; }
+    .ring-wrap { position:relative; width: 92px; height: 92px; }
+    .ring-wrap svg { transform: rotate(-90deg); }
+    .ring-bg { stroke: var(--surface2); }
+    .ring-fg { stroke: url(#ringGrad); transition: stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1); stroke-linecap: round; }
+    .ring-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+    .ring-center b { font-size: 1.35rem; font-weight: 800; }
+    .ring-center span { font-size: 0.62rem; color: var(--muted); }
+    .goal-card.hit { border-color: rgba(34,197,94,0.55); }
+    .chips-row { display:flex; flex-wrap:wrap; gap: 8px; align-items:center; margin-bottom: 14px; }
+    .chips-row .date-badge { margin-bottom: 0; }
+
+    .panel-card { background: var(--surface); border:1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    .panel-title { display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px; }
+    .panel-title h3 { font-size: 0.95rem; font-weight: 700; }
+    .panel-title small { font-size: 0.72rem; color: var(--muted); }
+    .quest { display:flex; gap: 12px; align-items:center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .quest:last-child { border-bottom:none; padding-bottom: 0; }
+    .quest-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--surface2); display:flex; align-items:center; justify-content:center; font-size: 1.25rem; flex-shrink:0; }
+    .quest.done .quest-icon { background: rgba(34,197,94,0.18); }
+    .quest-main { flex:1; min-width:0; }
+    .quest-name { font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; }
+    .quest.done .quest-name { color: var(--green); }
+    .quest-bar { background: var(--surface2); border-radius: 99px; height: 8px; overflow:hidden; }
+    .quest-bar div { height:100%; background: linear-gradient(90deg, var(--gold), var(--orange)); border-radius:99px; transition: width .6s; }
+    .quest.done .quest-bar div { background: var(--green); }
+    .quest-reward { font-size: 0.75rem; font-weight: 700; color: var(--gold); white-space: nowrap; }
+    .quest.done .quest-reward { color: var(--green); }
+
+    .savings-card { background: linear-gradient(135deg, rgba(240,192,64,0.12), rgba(251,146,60,0.06)); border-color: rgba(240,192,64,0.35); }
+    .savings-name { font-size: 1.05rem; font-weight: 700; margin: 2px 0 10px; }
+    .savings-meta { display:flex; justify-content:space-between; font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+    .shop-cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 14px 2px 8px; }
+    .shop-grid { display:grid; grid-template-columns: 1fr; gap: 8px; }
+    .shop-item { background: var(--surface); border:1px solid var(--border); border-radius: 14px; padding: 12px 14px; display:flex; gap:12px; align-items:center; cursor:pointer; user-select:none; transition: border-color .15s, transform .15s; }
+    .shop-item:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .shop-item.locked { cursor: default; }
+    .shop-item.locked:hover { border-color: var(--border); transform:none; }
+    .shop-item.ready { border-color: rgba(240,192,64,0.55); box-shadow: 0 0 0 1px rgba(240,192,64,0.15) inset; }
+    .shop-item.redeemed-flash { border-color: var(--green); background: rgba(74,222,128,0.08); }
+    .shop-emoji { font-size: 1.6rem; width: 40px; text-align:center; flex-shrink:0; }
+    .shop-main { flex:1; min-width:0; }
+    .shop-name { font-size: 0.88rem; font-weight: 600; }
+    .shop-sub { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+    .shop-item.ready .shop-sub { color: var(--gold); }
+    .shop-mini { background: var(--surface2); border-radius: 99px; height: 4px; overflow:hidden; margin-top: 6px; }
+    .shop-mini div { height:100%; background: var(--gold); }
+    .shop-pin { background:none; border:none; color: var(--muted); cursor:pointer; font-size: 0.95rem; padding: 4px; }
+    .shop-pin.on { color: var(--gold); }
+    .punish-details { margin-top: 20px; }
+    .punish-details summary { cursor:pointer; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 10px; }
+
+    .badge-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .badge-card { background: var(--surface); border:1px solid var(--border); border-radius: 14px; padding: 12px; text-align:center; }
+    .badge-card .bi { font-size: 1.8rem; }
+    .badge-card .bt { font-size: 0.8rem; font-weight: 700; margin-top: 4px; }
+    .badge-card .bd { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+    .badge-card.locked .bi { filter: grayscale(1) opacity(.35); }
+    .badge-card.locked .bt { color: var(--muted); }
+    .badge-card.unlocked { border-color: rgba(240,192,64,0.45); }
+
+    /* Celebration + mood check-in overlays */
+    .celebrate-box { text-align:center; max-width: 340px; }
+    .celebrate-emoji { font-size: 3.6rem; margin-bottom: 8px; animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+    @keyframes pop { from { transform: scale(.3); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+    .celebrate-title { font-size: 1.3rem; font-weight: 800; margin-bottom: 6px; }
+    .celebrate-text { font-size: 0.9rem; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+    #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 400; }
+    .mood-modal .mood-row { margin: 16px 0 12px; }
+    .mood-modal .mood-btn { padding: 14px 4px; font-size: 0.72rem; }
+    .mood-modal .mood-btn .mood-emoji { font-size: 1.9rem; }
+    .float-pts { position: fixed; z-index: 350; font-weight: 800; color: var(--gold); font-size: 1.3rem; pointer-events:none;
+      animation: floatUp 1.6s ease-out forwards; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+    @keyframes floatUp { from { transform: translateY(0); opacity: 1 } to { transform: translateY(-70px); opacity: 0 } }
+
+    .mood-panel .range-btns { display:flex; gap:6px; }
+    .mood-panel .range-btns button { background: var(--surface2); border:1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 4px 10px; font-size: 0.72rem; cursor:pointer; }
+    .mood-panel .range-btns button.active { color: var(--text); border-color: var(--accent); }
+    .mood-chart { width:100%; height:auto; display:block; }
+    .mood-stats { display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .mood-stat { background: var(--surface2); border-radius: 12px; padding: 10px; text-align:center; }
+    .mood-stat b { display:block; font-size: 1.1rem; }
+    .mood-stat span { font-size: 0.66rem; color: var(--muted); }
+    .mood-dist { display:flex; height: 10px; border-radius: 99px; overflow:hidden; margin-top: 12px; background: var(--surface2); }
+    .mood-legend { display:flex; flex-wrap:wrap; gap: 10px; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
+    .mood-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+
+    /* ── Desktop ─────────────────────────────────────────────────── */
+    @media (min-width: 960px) {
+      body { padding: 28px 32px 64px; }
+      .app { max-width: 1180px; }
+      header h1 { font-size: 1.35rem; }
+      .tab-bar { max-width: 720px; }
+      .tab-btn { font-size: 0.85rem; padding: 10px 6px; }
+      .hero-stats { grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .hero-card { padding: 18px; }
+      .today-grid { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items:start; }
+      .shop-grid { grid-template-columns: 1fr 1fr; }
+      .coach-card { padding: 18px 22px; }
+      .coach-msg { font-size: 0.95rem; }
+      #panel-tasks .task-list, #task-list { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .history-grid { display:grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; align-items:start; }
+      #panel-settings { columns: 2; column-gap: 22px; }
+      #panel-settings .card, #panel-settings .sf-settings-card { break-inside: avoid; }
+      #panel-settings .section-title { break-after: avoid; }
+      .modal-box { max-width: 380px; }
+    }
   </style>
 </head>
 <body>
+<div class="app">
 
 {% if not logged_in %}
 <div class="login-screen">
@@ -350,13 +502,52 @@
   <h2>Task Rewards</h2>
   <p>Connect your TickTick account to track your daily score.</p>
   <a href="/login" class="btn btn-primary">Connect TickTick</a>
+  {% if demo_enabled %}
+  <a href="/demo" class="btn">🧪 Try the demo with sample data</a>
+  {% endif %}
 </div>
 
 {% else %}
 <header>
   <h1>⭐ Task Rewards</h1>
-  <a href="/logout" class="btn">Logout</a>
+  <a href="/logout" class="btn">{% if is_demo %}Exit demo{% else %}Logout{% endif %}</a>
 </header>
+
+{% if is_demo %}
+<div class="demo-bar">
+  <span>🧪 Demo with sample data. Your real points are not touched.</span>
+  <span><button class="btn" onclick="demoComplete()">+ Complete a sample task</button>
+  <button class="btn" onclick="demoReset()">Reset demo</button></span>
+</div>
+{% endif %}
+
+<canvas id="confetti"></canvas>
+
+<!-- Celebration modal -->
+<div id="celebrate-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this) nextCelebration()">
+  <div class="modal-box celebrate-box">
+    <div class="celebrate-emoji" id="celebrate-emoji">🎉</div>
+    <div class="celebrate-title" id="celebrate-title"></div>
+    <div class="celebrate-text" id="celebrate-text"></div>
+    <button class="btn btn-primary" style="width:100%;padding:12px" onclick="nextCelebration()">Nice!</button>
+  </div>
+</div>
+
+<!-- Mood check-in (asked once a day when you open the app) -->
+<div id="mood-modal" class="modal-overlay mood-modal" style="display:none">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-title">Hi! How are you feeling today?</div>
+    <div class="modal-body" style="margin-bottom:0">Tougher days earn more points, so be honest. You can change it later.</div>
+    <div class="mood-row">
+      <button class="mood-btn" onclick="pickMoodFromModal('awesome')"><span class="mood-emoji">🤩</span>Awesome</button>
+      <button class="mood-btn" onclick="pickMoodFromModal('good')"><span class="mood-emoji">😊</span>Good</button>
+      <button class="mood-btn" onclick="pickMoodFromModal('fine')"><span class="mood-emoji">😐</span>Fine</button>
+      <button class="mood-btn" onclick="pickMoodFromModal('bad')"><span class="mood-emoji">😔</span>Bad</button>
+      <button class="mood-btn" onclick="pickMoodFromModal('terrible')"><span class="mood-emoji">😩</span>Terrible</button>
+    </div>
+    <div class="urge-cancel" style="text-align:center;color:var(--muted)" onclick="skipMoodModal()">Ask me again in 2 hours</div>
+  </div>
+</div>
 
 <div id="error" class="error-msg" style="display:none"></div>
 
@@ -413,118 +604,142 @@
   <div class="msg" id="weekly-msg"></div>
 </div>
 
-<!-- Streak + multiplier + break counter -->
-<div class="stat-row">
-  <div class="stat-chip streak" id="streak-chip">🔥 0 day streak</div>
-  <div class="stat-chip multiplier" id="multiplier-chip" style="display:none">⚡ 2× multiplier</div>
+<!-- Coach -->
+<div class="coach-card">
+  <div class="coach-avatar">🦊</div>
+  <div class="coach-body">
+    <div class="coach-title" id="coach-title">Hi!</div>
+    <div class="coach-msg" id="coach-msg">Loading your progress…</div>
+  </div>
+  <button class="icon-btn" id="refresh-btn" onclick="loadScore()" title="Refresh"><span id="refresh-icon">↻</span></button>
+</div>
+
+<!-- Hero stats -->
+<div class="hero-stats">
+  <div class="hero-card streak-card none" id="streak-card">
+    <div class="hero-top"><span class="flame">🔥</span><span class="hero-num" id="streak-num">0</span></div>
+    <div class="hero-label" id="streak-label">day streak</div>
+    <div class="week-dots" id="week-dots"></div>
+    <div class="hero-foot" id="freeze-line"></div>
+  </div>
+  <div class="hero-card level-card">
+    <div class="hero-top">
+      <div class="level-badge" id="level-badge">1</div>
+      <div style="min-width:0"><div class="level-title" id="level-title">Spark</div><div class="hero-label" id="xp-label">0 XP</div></div>
+    </div>
+    <div class="xp-track"><div class="xp-fill" id="xp-bar"></div></div>
+    <div class="hero-foot" id="xp-next"></div>
+  </div>
+  <div class="hero-card goal-card" id="goal-card">
+    <div class="ring-wrap">
+      <svg width="92" height="92" viewBox="0 0 92 92">
+        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c6ff7"/><stop offset="1" stop-color="#00c9ad"/></linearGradient></defs>
+        <circle class="ring-bg" cx="46" cy="46" r="38" fill="none" stroke-width="9"/>
+        <circle class="ring-fg" id="goal-ring" cx="46" cy="46" r="38" fill="none" stroke-width="9" stroke-dasharray="238.8" stroke-dashoffset="238.8"/>
+      </svg>
+      <div class="ring-center"><b id="today-score">—</b><span id="goal-label">of 8</span></div>
+    </div>
+    <div class="hero-label">earned today</div>
+    <div class="hero-foot" id="task-count">nothing yet</div>
+  </div>
+  <div class="hero-card wallet-card">
+    <div class="hero-top"><span style="font-size:1.8rem">🪙</span><span class="hero-num gold" id="balance">—</span></div>
+    <div class="hero-label" id="balance-cap-label">points to spend</div>
+    <div class="hero-foot" id="bonus-line"></div>
+  </div>
+</div>
+
+<div class="chips-row">
+  <div class="stat-chip multiplier" id="multiplier-chip" style="display:none"></div>
   <div class="break-counter-chip" id="break-counter-chip" style="display:none"></div>
+  <div class="date-badge" id="date-badge">—</div>
 </div>
 
-<!-- Score + Balance -->
-<div class="cards-row">
-  <div class="card">
-    <div class="card-label">Earned today</div>
-    <div class="card-value earned" id="today-score">—</div>
-    <div class="card-sub" id="task-count">—</div>
-  </div>
-  <div class="card">
-    <div class="card-label">Balance</div>
-    <div class="card-value balance" id="balance">—</div>
-    <div class="card-sub" id="balance-cap-label">points</div>
-  </div>
-</div>
+<div class="today-grid">
+  <div>
+    <!-- Daily quests -->
+    <div class="panel-card">
+      <div class="panel-title"><h3>🗺️ Daily quests</h3><small id="quests-count"></small></div>
+      <div id="quests-list"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
+    </div>
 
-<!-- Mood card -->
-<div class="mood-card">
-  <div class="mood-card-label">How are you feeling today?</div>
-  <div class="mood-row">
-    <button class="mood-btn" data-mood="awesome" onclick="selectMood('awesome')"><span class="mood-emoji">🤩</span>Awesome</button>
-    <button class="mood-btn" data-mood="good"    onclick="selectMood('good')"   ><span class="mood-emoji">😊</span>Good</button>
-    <button class="mood-btn" data-mood="fine"    onclick="selectMood('fine')"   ><span class="mood-emoji">😐</span>Fine</button>
-    <button class="mood-btn" data-mood="bad"     onclick="selectMood('bad')"    ><span class="mood-emoji">😔</span>Bad</button>
-    <button class="mood-btn" data-mood="terrible" onclick="selectMood('terrible')"><span class="mood-emoji">😩</span>Terrible</button>
+    <!-- Mood card -->
+    <div class="mood-card">
+      <div class="mood-card-label">How are you feeling today?</div>
+      <div class="mood-row">
+        <button class="mood-btn" data-mood="awesome" onclick="selectMood('awesome')"><span class="mood-emoji">🤩</span>Awesome</button>
+        <button class="mood-btn" data-mood="good"    onclick="selectMood('good')"   ><span class="mood-emoji">😊</span>Good</button>
+        <button class="mood-btn" data-mood="fine"    onclick="selectMood('fine')"   ><span class="mood-emoji">😐</span>Fine</button>
+        <button class="mood-btn" data-mood="bad"     onclick="selectMood('bad')"    ><span class="mood-emoji">😔</span>Bad</button>
+        <button class="mood-btn" data-mood="terrible" onclick="selectMood('terrible')"><span class="mood-emoji">😩</span>Terrible</button>
+      </div>
+    </div>
+
+    <!-- Completed today -->
+    <div class="section-header" style="margin-top:8px">
+      <div class="section-title">Completed today</div>
+    </div>
+    <div class="task-list" id="task-list"></div>
+  </div>
+
+  <div>
+    <!-- Special reward password reveal -->
+    <div id="sf-reveal-card" class="sf-card" style="display:none">
+      <div class="sf-card-header">
+        <div class="sf-card-label">🔑 Special Reward Password</div>
+        <div class="sf-card-reward" id="sf-reward-name"></div>
+      </div>
+      <div class="sf-password-display">
+        <div class="sf-password-value" id="sf-password-value">•••••</div>
+        <div class="sf-countdown">Hides in <strong id="sf-countdown-value">—</strong></div>
+      </div>
+      <div class="sf-actions">
+        <button class="btn" onclick="copySFPassword()">Copy</button>
+        <button class="btn btn-danger" onclick="lockSF()">Hide now</button>
+      </div>
+    </div>
+
+    <!-- Saving for -->
+    <div class="panel-card savings-card" id="next-reward-wrap" style="display:none">
+      <div class="panel-title" style="margin-bottom:0"><small>🎯 SAVING FOR</small>
+        <span class="reward-picker-wrap">
+          <button class="next-reward-pick" id="next-reward-pick-btn" onclick="toggleRewardPicker()">change ▾</button>
+          <div class="reward-picker-dropdown" id="reward-picker-dropdown" style="display:none;right:0"></div>
+        </span>
+      </div>
+      <div class="savings-name" id="next-reward-label">—</div>
+      <div class="progress-track" style="height:12px"><div class="progress-fill reward" id="next-reward-bar" style="width:0%"></div></div>
+      <div class="savings-meta"><span id="next-reward-pts"></span><span id="next-reward-eta"></span></div>
+    </div>
+
+    <!-- Treat shop -->
+    <div class="section-header">
+      <div class="section-title">🛍️ Treat shop</div>
+      <button class="btn" id="edit-btn" onclick="toggleEdit()">Edit</button>
+    </div>
+    <div class="rewards-list" id="rewards-list"></div>
+    <div id="edit-actions" style="display:none" class="edit-actions">
+      <button class="btn" onclick="addRewardRow()">+ Add</button>
+      <button class="btn btn-primary" onclick="saveRewards()">Save</button>
+      <button class="btn btn-danger" onclick="cancelEdit()">Cancel</button>
+    </div>
+
+    <!-- Punishments (tucked away) -->
+    <details class="punish-details">
+      <summary>Punishments</summary>
+      <div class="section-header">
+        <div class="cfg-sub">Points off for slips you choose to log.</div>
+        <button class="btn" id="punish-edit-btn" onclick="togglePunishEdit()">Edit</button>
+      </div>
+      <div class="rewards-list" id="punish-list"></div>
+      <div id="punish-edit-actions" style="display:none" class="edit-actions">
+        <button class="btn" onclick="addPunishRow()">+ Add</button>
+        <button class="btn btn-primary" onclick="savePunishments()">Save</button>
+        <button class="btn btn-danger" onclick="cancelPunishEdit()">Cancel</button>
+      </div>
+    </details>
   </div>
 </div>
-
-<!-- Daily goal progress -->
-<div class="progress-wrap" id="goal-wrap">
-  <div class="progress-label">
-    <span>Daily goal</span>
-    <span id="goal-label">0 / 8 pts</span>
-  </div>
-  <div class="progress-track">
-    <div class="progress-fill goal" id="goal-bar" style="width:0%"></div>
-  </div>
-</div>
-
-<!-- Next reward hint -->
-<div class="progress-wrap" id="next-reward-wrap" style="display:none">
-  <div class="progress-label">
-    <span>
-      <span id="next-reward-label">Next reward</span>
-      <span class="reward-picker-wrap">
-        <button class="next-reward-pick" id="next-reward-pick-btn" onclick="toggleRewardPicker()">▾</button>
-        <div class="reward-picker-dropdown" id="reward-picker-dropdown" style="display:none"></div>
-      </span>
-    </span>
-    <span id="next-reward-pts"></span>
-  </div>
-  <div class="progress-track">
-    <div class="progress-fill reward" id="next-reward-bar" style="width:0%"></div>
-  </div>
-</div>
-
-<div class="date-badge" id="date-badge">—</div>
-
-<button class="refresh-btn" id="refresh-btn" onclick="loadScore()">
-  <span id="refresh-icon">↻</span> Refresh
-</button>
-
-<!-- Special reward password reveal -->
-<div id="sf-reveal-card" class="sf-card" style="display:none">
-  <div class="sf-card-header">
-    <div class="sf-card-label">🔑 Special Reward Password</div>
-    <div class="sf-card-reward" id="sf-reward-name"></div>
-  </div>
-  <div class="sf-password-display">
-    <div class="sf-password-value" id="sf-password-value">•••••</div>
-    <div class="sf-countdown">Hides in <strong id="sf-countdown-value">—</strong></div>
-  </div>
-  <div class="sf-actions">
-    <button class="btn" onclick="copySFPassword()">Copy</button>
-    <button class="btn btn-danger" onclick="lockSF()">Hide now</button>
-  </div>
-</div>
-
-<!-- Rewards -->
-<div class="section-header">
-  <div class="section-title">Rewards</div>
-  <button class="btn" id="edit-btn" onclick="toggleEdit()">Edit</button>
-</div>
-<div class="rewards-list" id="rewards-list"></div>
-<div id="edit-actions" style="display:none" class="edit-actions">
-  <button class="btn" onclick="addRewardRow()">+ Add</button>
-  <button class="btn btn-primary" onclick="saveRewards()">Save</button>
-  <button class="btn btn-danger" onclick="cancelEdit()">Cancel</button>
-</div>
-
-<!-- Punishments -->
-<div class="section-header" style="margin-top:24px">
-  <div class="section-title">Punishments</div>
-  <button class="btn" id="punish-edit-btn" onclick="togglePunishEdit()">Edit</button>
-</div>
-<div class="rewards-list" id="punish-list"></div>
-<div id="punish-edit-actions" style="display:none" class="edit-actions">
-  <button class="btn" onclick="addPunishRow()">+ Add</button>
-  <button class="btn btn-primary" onclick="savePunishments()">Save</button>
-  <button class="btn btn-danger" onclick="cancelPunishEdit()">Cancel</button>
-</div>
-
-<!-- Completed today -->
-<div class="section-header" style="margin-top:24px">
-  <div class="section-title">Completed today</div>
-</div>
-<div class="task-list" id="task-list"></div>
 
 </div><!-- end panel-today -->
 
@@ -564,7 +779,19 @@
 
 <!-- ═══════════════ HISTORY TAB ═══════════════ -->
 <div id="panel-history" style="display:none">
-
+<div class="history-grid">
+<div>
+  <!-- Mood over time -->
+  <div class="panel-card mood-panel">
+    <div class="panel-title"><h3>😊 Mood over time</h3>
+      <div class="range-btns">
+        <button data-days="14" onclick="loadMoods(14)">2 wks</button>
+        <button data-days="30" class="active" onclick="loadMoods(30)">30 days</button>
+        <button data-days="90" onclick="loadMoods(90)">90 days</button>
+      </div>
+    </div>
+    <div id="mood-chart-wrap"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
+  </div>
   <!-- Weekly wrap hero card -->
   <div id="weekly-wrap" style="margin-bottom:20px"></div>
 
@@ -574,10 +801,19 @@
   <div class="section-title" style="margin-bottom:10px">Last 14 days</div>
   <div id="history-list"></div>
 
-  <div class="section-header" style="margin-top:24px;margin-bottom:10px">
+</div>
+<div>
+  <div class="section-header" style="margin-bottom:10px">
+    <div class="section-title">🏆 Badges</div><small style="color:var(--muted);font-size:0.75rem" id="badge-count"></small>
+  </div>
+  <div class="badge-grid" id="badge-grid" style="margin-bottom:24px"></div>
+
+  <div class="section-header" style="margin-bottom:10px">
     <div class="section-title">Recent transactions</div>
   </div>
-  <div class="card" id="txn-list" style="padding:8px 16px"></div>
+  <div class="card" id="txn-list" style="padding:8px 16px;text-align:left"></div>
+</div>
+</div>
 
 </div>
 
@@ -731,6 +967,11 @@
   }
 
   // ── Score ──────────────────────────────────────────────────────────────────
+  let rewardCategories = [];
+  let lastScore = null;
+  let avgDaily = 0;
+  let firstLoad = true;
+
   async function loadScore() {
     const btn = document.getElementById("refresh-btn");
     const icon = document.getElementById("refresh-icon");
@@ -740,27 +981,23 @@
       const res = await fetch("/api/score");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load");
+      lastScore = data;
 
       currentTodayTotal = data.today_total;
       currentDailyGoal  = data.daily_goal || 8;
       currentBalance    = data.balance;
+      avgDaily          = data.avg_daily || 0;
 
-      document.getElementById("today-score").textContent = data.today_total.toFixed(1);
-      document.getElementById("balance").textContent     = data.balance.toFixed(1);
-
-      // Streak chip
-      const streak = data.streak || 0;
-      document.getElementById("streak-chip").textContent =
-        streak === 0 ? "🔥 No streak yet" : `🔥 ${streak} day streak`;
-      if (data.streak_bonus) showToast(`🔥 ${streak}-day streak! +${data.streak_bonus} bonus pts!`);
-      if (data.streak_daily_bonus) showToast(`🔥 Daily streak bonus: +${data.streak_daily_bonus} pts (${streak}-day streak)`);
+      renderHero(data);
+      renderQuests(data.quests || []);
+      renderCoach(data);
 
       // Mood + multiplier chip
       const mul = data.active_multiplier || 1;
       const mulChip = document.getElementById("multiplier-chip");
       renderMood(data.today_mood);
       if (data.today_mood) {
-        mulChip.textContent = `${MOOD_LABELS[data.today_mood]} · ${mul}×`;
+        mulChip.textContent = `${MOOD_LABELS[data.today_mood]} mood · ${mul}× points`;
         mulChip.style.display = "";
       } else if (mul > 1) {
         mulChip.textContent = `⚡ ${mul}× multiplier`;
@@ -769,25 +1006,11 @@
         mulChip.style.display = "none";
       }
 
-      // Daily goal bar
-      const pct = Math.min(100, (data.today_total / currentDailyGoal) * 100);
-      document.getElementById("goal-bar").style.width = pct + "%";
-      document.getElementById("goal-label").textContent =
-        `${data.today_total.toFixed(1)} / ${currentDailyGoal} pts`;
-
-      const parts = [];
-      if (data.task_count)  parts.push(`${data.task_count} task${data.task_count  !== 1 ? "s" : ""}`);
-      if (data.habit_count) parts.push(`${data.habit_count} habit${data.habit_count !== 1 ? "s" : ""}`);
-      if (data.focus_count) parts.push(`${data.focus_count} pomo${data.focus_count !== 1 ? "s" : ""}`);
-      if (data.forfeit_count) parts.push(`${data.forfeit_count} forfeit goal${data.forfeit_count !== 1 ? "s" : ""}`);
-      document.getElementById("task-count").textContent = parts.join(" · ") || "nothing yet";
-
       document.getElementById("date-badge").textContent = new Date(data.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
-      // Balance cap label
-      document.getElementById("balance-cap-label").textContent = "points";
-
       renderItems(data.items);
+      announceNewItems(data);
+      renderRewards();
       renderNextReward();
 
       // Inactivity banners
@@ -813,6 +1036,11 @@
         data.inactivity_penalty_percent ?? 25
       );
 
+      queueCelebrations(data);
+      maybeAskMood(data);
+      maybeEveningNudge(data);
+      firstLoad = false;
+
       if (data.errors && data.errors.length) console.warn("API errors:", data.errors);
     } catch (err) {
       document.getElementById("error").textContent = "Error: " + err.message;
@@ -820,6 +1048,245 @@
     } finally {
       btn.disabled = false; icon.classList.remove("spin");
     }
+  }
+
+  // ── Hero cards ─────────────────────────────────────────────────────────────
+  function renderHero(d) {
+    const streak = d.streak || 0;
+    const status = d.streak_status || (streak ? "waiting" : "none");
+    const card = document.getElementById("streak-card");
+    card.className = "hero-card streak-card " + status;
+    document.getElementById("streak-num").textContent = streak;
+    document.getElementById("streak-label").textContent =
+      status === "done" ? "day streak · today counts ✓" :
+      status === "frozen" ? "day streak · a freeze saved it" :
+      status === "waiting" ? "day streak · do 1 thing today" : "day streak";
+    document.getElementById("week-dots").innerHTML = (d.week || []).map(w => {
+      const letter = new Date(w.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "narrow" });
+      const cls = ["wd", w.active ? "on" : "", w.frozen ? "frz" : "", w.today ? "today" : ""].join(" ");
+      return `<div class="${cls}"><i>${w.active ? "✓" : w.frozen ? "❄" : ""}</i>${letter}</div>`;
+    }).join("");
+    const fr = d.streak_freezes || 0, maxFr = d.max_streak_freezes || 2;
+    document.getElementById("freeze-line").textContent =
+      `🧊 ${fr}/${maxFr} streak freezes · best ${d.best_streak || streak}`;
+
+    const lvl = d.level || { level: 1, title: "Spark", xp_in_level: 0, xp_for_next: 20, xp_to_next: 20 };
+    document.getElementById("level-badge").textContent = lvl.level;
+    document.getElementById("level-title").textContent = lvl.title;
+    document.getElementById("xp-label").textContent = `Level ${lvl.level} · ${Math.round(d.xp || 0)} XP`;
+    document.getElementById("xp-bar").style.width = Math.min(100, (lvl.xp_in_level / lvl.xp_for_next) * 100) + "%";
+    document.getElementById("xp-next").textContent = `${lvl.xp_to_next} XP to level ${lvl.level + 1}`;
+
+    const total = d.today_total || 0, goal = currentDailyGoal;
+    const pct = Math.min(1, total / goal);
+    const C = 238.8;
+    document.getElementById("goal-ring").style.strokeDashoffset = (C * (1 - pct)).toFixed(1);
+    document.getElementById("today-score").textContent = fmt(total);
+    document.getElementById("goal-label").textContent = total >= goal ? "goal reached!" : `of ${goal} pts`;
+    document.getElementById("goal-card").classList.toggle("hit", total >= goal);
+    const parts = [];
+    if (d.task_count)  parts.push(`${d.task_count} task${d.task_count !== 1 ? "s" : ""}`);
+    if (d.habit_count) parts.push(`${d.habit_count} habit${d.habit_count !== 1 ? "s" : ""}`);
+    if (d.focus_count) parts.push(`${d.focus_count} pomo${d.focus_count !== 1 ? "s" : ""}`);
+    if (d.forfeit_count) parts.push(`${d.forfeit_count} Forfeit`);
+    document.getElementById("task-count").textContent = parts.join(" · ") || "nothing yet";
+
+    document.getElementById("balance").textContent = fmt(d.balance);
+    document.getElementById("balance-cap-label").textContent = d.balance_cap ? `points to spend (max ${d.balance_cap})` : "points to spend";
+    document.getElementById("bonus-line").textContent = d.bonus_today ? `+${fmt(d.bonus_today)} bonus today 🎁` : "Quests and streaks give bonus points";
+  }
+
+  function fmt(n) { n = Number(n || 0); return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+
+  // ── Quests ─────────────────────────────────────────────────────────────────
+  function renderQuests(quests) {
+    const done = quests.filter(q => q.done).length;
+    document.getElementById("quests-count").textContent = quests.length ? `${done}/${quests.length} done · new ones tomorrow` : "";
+    document.getElementById("quests-list").innerHTML = quests.map(q => `
+      <div class="quest ${q.done ? "done" : ""}">
+        <div class="quest-icon">${q.done ? "✅" : q.icon}</div>
+        <div class="quest-main">
+          <div class="quest-name">${escHtml(q.title)}</div>
+          <div class="quest-bar"><div style="width:${Math.min(100, q.progress / q.target * 100)}%"></div></div>
+        </div>
+        <div class="quest-reward">${q.done ? "+" + fmt(q.reward) + " ✓" : q.progress + "/" + q.target + " · +" + fmt(q.reward)}</div>
+      </div>`).join("") || `<div class="empty-state" style="padding:10px"><p>No quests today.</p></div>`;
+  }
+
+  // ── Coach: warm, proactive messages ────────────────────────────────────────
+  function savingsTarget() {
+    if (!currentRewards.length) return null;
+    let t = pinnedRewardName ? currentRewards.find(r => r.name === pinnedRewardName) : null;
+    if (!t) t = currentRewards.filter(r => r.cost > currentBalance && (r.category || "") !== "break").sort((a,b) => a.cost - b.cost)[0]
+          || currentRewards.filter(r => r.cost > currentBalance).sort((a,b) => a.cost - b.cost)[0]
+          || currentRewards.slice().sort((a,b) => b.cost - a.cost)[0];
+    return t || null;
+  }
+
+  function renderCoach(d) {
+    const h = new Date().getHours();
+    const hello = h < 12 ? "Good morning" : h < 19 ? "Good afternoon" : "Good evening";
+    const total = d.today_total || 0, goal = currentDailyGoal;
+    const left = Math.max(0, goal - total);
+    const streak = d.streak || 0;
+    const quests = d.quests || [];
+    const openQuest = quests.find(q => !q.done);
+    const target = savingsTarget();
+    let title = `${hello}!`, msg = "";
+
+    if (d.streak_events && d.streak_events.comeback) {
+      title = "Welcome back 🌅";
+      msg = `Good to see you. Today is a fresh start, and you already earned ${fmt(total)} pts.`;
+    } else if (total === 0) {
+      title = `${hello}! 👋`;
+      msg = streak > 0
+        ? `Your ${streak}-day streak is waiting for you. One small task keeps it alive.`
+        : "One small task is enough to start a new streak today.";
+      if (openQuest) msg += ` Easy start: “${openQuest.title}” (+${fmt(openQuest.reward)}).`;
+    } else if (total < goal) {
+      title = left <= 3 ? "Almost there! 💪" : "Nice, you're moving! ✨";
+      msg = `${fmt(total)} pts today. Only ${fmt(left)} more to reach your goal.`;
+      if (openQuest) msg += ` Next quest: ${openQuest.title} (+${fmt(openQuest.reward)}).`;
+    } else {
+      title = "Goal reached today! 🎉";
+      msg = `${fmt(total)} pts, and your streak is ${streak} day${streak === 1 ? "" : "s"}.`;
+      if (openQuest) msg += ` Bonus still open: ${openQuest.title} (+${fmt(openQuest.reward)}).`;
+      else msg += " Anything else today is extra.";
+    }
+    if (target) {
+      const need = Math.max(0, target.cost - currentBalance);
+      msg += need <= 0
+        ? ` You can afford ${target.emoji || "🎁"} ${target.name} right now!`
+        : ` ${fmt(need)} pts to ${target.emoji || "🎁"} ${target.name}.`;
+    }
+    document.getElementById("coach-title").textContent = title;
+    document.getElementById("coach-msg").textContent = msg;
+  }
+
+  // ── "+X" for newly counted items ───────────────────────────────────────────
+  function announceNewItems(d) {
+    const key = "seenItems:" + d.date;
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
+    const ids = (d.items || []).map(i => (i.type || "") + ":" + (i.id || i.title || i.name));
+    if (seen) {
+      const fresh = (d.items || []).filter((i, idx) => !seen.includes(ids[idx]));
+      if (fresh.length) {
+        const pts = fresh.reduce((s, i) => s + (i.score || 0), 0);
+        floatPoints(`+${fmt(pts)}`);
+        showToast(fresh.length === 1 ? `✅ +${fmt(pts)} pts: ${fresh[0].title || fresh[0].name || "done"}` : `✅ ${fresh.length} new items · +${fmt(pts)} pts`);
+        playRewardSound();
+      }
+    }
+    Object.keys(localStorage).filter(k => k.startsWith("seenItems:") && k !== key).forEach(k => localStorage.removeItem(k));
+    localStorage.setItem(key, JSON.stringify(ids));
+  }
+
+  function floatPoints(text) {
+    const el = document.getElementById("today-score");
+    const r = el.getBoundingClientRect();
+    const f = document.createElement("div");
+    f.className = "float-pts"; f.textContent = text;
+    f.style.left = (r.left + r.width / 2 - 20) + "px"; f.style.top = (r.top - 10) + "px";
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 1700);
+  }
+
+  // ── Celebrations ───────────────────────────────────────────────────────────
+  let celebrationQueue = [];
+  function queueCelebrations(d) {
+    const q = [];
+    const ev = d.streak_events || {};
+    if (ev.comeback) q.push({ e: "🌅", t: "Welcome back!", x: "Coming back is the hardest part, and you did it." });
+    if (ev.freeze_used) q.push({ e: "🧊", t: "A freeze saved your streak", x: `You missed ${ev.freeze_used} day${ev.freeze_used > 1 ? "s" : ""}, but your ${d.streak}-day streak is safe.` });
+    if (d.goal_hit_now) q.push({ e: "🎯", t: "Daily goal reached!", x: `${fmt(d.today_total)} pts today. Proud of you.`, confetti: true });
+    (d.new_quests || []).forEach(qq => q.push({ e: qq.icon, t: "Quest complete!", x: `${qq.title} · +${fmt(qq.reward)} pts` }));
+    if (ev.freeze_earned) q.push({ e: "❄️", t: "You earned a streak freeze", x: "If you miss a day, it keeps your streak safe." });
+    if (d.level_up && d.level) q.push({ e: "⭐", t: `Level ${d.level.level}: ${d.level.title}!`, x: "You leveled up. Keep going!", confetti: true });
+    (d.new_badges || []).forEach(b => q.push({ e: b.icon, t: `New badge: ${b.title}`, x: b.desc, confetti: true }));
+    if (!q.length) return;
+    const wasEmpty = !celebrationQueue.length;
+    celebrationQueue.push(...q);
+    if (wasEmpty) showCelebration();
+    if (document.hidden) sendNotification(`${q[0].e} ${q[0].t}`, q[0].x);
+  }
+  function showCelebration() {
+    const c = celebrationQueue[0];
+    if (!c) { document.getElementById("celebrate-modal").style.display = "none"; return; }
+    document.getElementById("celebrate-emoji").textContent = c.e;
+    document.getElementById("celebrate-title").textContent = c.t;
+    document.getElementById("celebrate-text").textContent = c.x;
+    const m = document.getElementById("celebrate-modal");
+    m.style.display = "flex";
+    const em = document.getElementById("celebrate-emoji");
+    em.style.animation = "none"; void em.offsetWidth; em.style.animation = "";
+    playRewardSound();
+    if (c.confetti) confetti();
+  }
+  function nextCelebration() { celebrationQueue.shift(); showCelebration(); if (!celebrationQueue.length) maybeAskMood(lastScore); }
+
+  function confetti() {
+    const cv = document.getElementById("confetti");
+    const ctx = cv.getContext("2d");
+    cv.width = innerWidth; cv.height = innerHeight;
+    const colors = ["#7c6ff7", "#00c9ad", "#f0c040", "#fb923c", "#4ade80", "#f472b6"];
+    const parts = Array.from({ length: 140 }, () => ({
+      x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight / 3,
+      vx: (Math.random() - .5) * 14, vy: Math.random() * -12 - 4,
+      s: 4 + Math.random() * 6, c: colors[Math.floor(Math.random() * colors.length)],
+      r: Math.random() * 6, vr: (Math.random() - .5) * .3 }));
+    let frame = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      parts.forEach(p => { p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s/2, -p.s/2, p.s, p.s * .6); ctx.restore(); });
+      if (++frame < 150) requestAnimationFrame(tick); else ctx.clearRect(0, 0, cv.width, cv.height);
+    })();
+  }
+
+  // ── Mood check-in right after opening the app ──────────────────────────────
+  function maybeAskMood(d) {
+    if (!d || d.today_mood) return;
+    if (celebrationQueue.length) return;   // ask after celebrations
+    const skip = JSON.parse(localStorage.getItem("moodSkip") || "null");
+    if (skip && skip.date === d.date && Date.now() - skip.at < 2 * 3600 * 1000) return;
+    document.getElementById("mood-modal").style.display = "flex";
+  }
+  async function pickMoodFromModal(mood) {
+    document.getElementById("mood-modal").style.display = "none";
+    await selectMood(mood);
+    if (lastScore) lastScore.today_mood = mood;
+  }
+  function skipMoodModal() {
+    document.getElementById("mood-modal").style.display = "none";
+    if (lastScore) localStorage.setItem("moodSkip", JSON.stringify({ date: lastScore.date, at: Date.now() }));
+  }
+
+  // ── Gentle evening nudge (once a day) ──────────────────────────────────────
+  function maybeEveningNudge(d) {
+    if (new Date().getHours() < 19) return;
+    if (!(d.streak > 0) || d.streak_status === "done") return;
+    if (localStorage.getItem("eveningNudge") === d.date) return;
+    localStorage.setItem("eveningNudge", d.date);
+    sendNotification("🔥 Your streak is waiting", `One small task tonight keeps your ${d.streak}-day streak going.`);
+  }
+
+  // Refresh by itself: every 5 minutes and when you come back to the tab
+  setInterval(() => { if (!document.hidden) loadScore(); }, 5 * 60 * 1000);
+  let lastVisibleLoad = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - lastVisibleLoad > 60 * 1000) { lastVisibleLoad = Date.now(); loadScore(); }
+  });
+
+  // ── Demo helpers ───────────────────────────────────────────────────────────
+  async function demoComplete() {
+    await fetch("/api/demo/complete", { method: "POST" });
+    loadScore();
+  }
+  async function demoReset() {
+    await fetch("/api/demo/reset", { method: "POST" });
+    Object.keys(localStorage).filter(k => k.startsWith("seenItems:") || k === "moodSkip" || k === "eveningNudge").forEach(k => localStorage.removeItem(k));
+    location.reload();
   }
 
   function scheduleInactivityWarning(hoursSince, graceDays, penaltyPercent) {
@@ -861,24 +1328,19 @@
 
   function renderNextReward() {
     const wrap = document.getElementById("next-reward-wrap");
-    if (!currentRewards.length) { wrap.style.display = "none"; return; }
-
-    // Resolve target: pinned > next cheapest unaffordable > cheapest affordable
-    let target = null;
-    if (pinnedRewardName) {
-      target = currentRewards.find(r => r.name === pinnedRewardName) || null;
-    }
-    if (!target) {
-      target = currentRewards.filter(r => r.cost > currentBalance).sort((a,b) => a.cost - b.cost)[0]
-            || currentRewards.slice().sort((a,b) => a.cost - b.cost)[0];
-    }
+    const target = savingsTarget();
     if (!target) { wrap.style.display = "none"; return; }
-
     wrap.style.display = "";
     const pct = Math.min(100, (currentBalance / target.cost) * 100);
     document.getElementById("next-reward-bar").style.width = pct + "%";
-    document.getElementById("next-reward-label").textContent = `→ ${target.name}`;
-    document.getElementById("next-reward-pts").textContent   = `${currentBalance.toFixed(1)} / ${target.cost} pts`;
+    document.getElementById("next-reward-label").textContent = `${target.emoji || "🎁"} ${target.name}`;
+    document.getElementById("next-reward-pts").textContent = `${fmt(currentBalance)} / ${fmt(target.cost)} pts`;
+    const need = target.cost - currentBalance;
+    let eta = "";
+    if (need <= 0) eta = "Ready to redeem! 🎉";
+    else if (avgDaily > 0) { const days = Math.ceil(need / avgDaily); eta = `about ${days} day${days === 1 ? "" : "s"} at your pace`; }
+    else eta = `${fmt(need)} pts to go`;
+    document.getElementById("next-reward-eta").textContent = eta;
   }
 
   function toggleRewardPicker() {
@@ -888,7 +1350,7 @@
     dd.innerHTML = "";
     // "Auto" option
     const autoBtn = document.createElement("button");
-    autoBtn.textContent = "Auto (next cheapest)";
+    autoBtn.textContent = "Auto (next treat)";
     if (!pinnedRewardName) autoBtn.classList.add("active");
     autoBtn.onclick = () => { pinnedRewardName = null; localStorage.removeItem("pinnedReward"); dd.style.display = "none"; renderNextReward(); };
     dd.appendChild(autoBtn);
@@ -899,7 +1361,7 @@
     // Each reward
     currentRewards.slice().sort((a,b) => a.cost - b.cost).forEach(r => {
       const btn = document.createElement("button");
-      btn.textContent = `${r.name}  (${r.cost} pts)`;
+      btn.textContent = `${r.emoji || "🎁"} ${r.name}  (${r.cost} pts)`;
       if (r.name === pinnedRewardName) btn.classList.add("active");
       btn.onclick = () => { pinnedRewardName = r.name; localStorage.setItem("pinnedReward", r.name); dd.style.display = "none"; renderNextReward(); };
       dd.appendChild(btn);
@@ -921,7 +1383,9 @@
     if (!res.ok) return;
     const data = await res.json();
     currentRewards = data.rewards; currentBalance = data.balance;
+    rewardCategories = data.categories || [];
     renderRewards(); renderNextReward();
+    if (lastScore) renderCoach(lastScore);
   }
 
   function renderRewards() {
@@ -936,12 +1400,14 @@
         return `
         <div class="reward-edit-row" data-id="${r.id}">
           <div class="reward-edit-main">
+            <input class="input-emoji" value="${escHtml(r.emoji || "")}" placeholder="🎁" title="Emoji" style="width:44px;text-align:center" />
             <input class="input-name" value="${escHtml(r.name)}" placeholder="Reward name" />
             <input class="input-cost" type="number" min="0" step="0.5" value="${r.cost}" title="Cost (pts)" />
             <input class="input-mins" type="number" min="0" step="1" value="${mins}" title="Break duration (minutes, 0 = no break)" />
             <button class="btn btn-danger" style="padding:6px 10px;flex-shrink:0" onclick="removeRewardRow(this)">✕</button>
           </div>
           <div class="notif-section">
+            <label class="notif-toggle-row">Category ${categorySelect(r.category)}</label>
             <label class="notif-toggle-row">
               <input type="checkbox" class="input-show-pw" ${showPw ? "checked" : ""} />
               Show special reward password on redeem
@@ -965,23 +1431,50 @@
       }).join("");
       const hdr = document.createElement("div");
       hdr.style.cssText = "display:flex;gap:8px;font-size:0.68rem;color:var(--muted);padding:0 2px;margin-top:4px";
-      hdr.innerHTML = `<span style="flex:1">Name</span><span style="width:60px;text-align:center">pts</span><span style="width:56px;text-align:center">🔒 min</span><span style="width:36px"></span>`;
-      list.appendChild(hdr);
+      hdr.innerHTML = `<span style="width:44px">Icon</span><span style="flex:1">Name</span><span style="width:60px;text-align:center">pts</span><span style="width:56px;text-align:center">🔒 min</span><span style="width:36px"></span>`;
+      list.prepend(hdr);
       document.getElementById("edit-actions").style.display = "flex";
       document.getElementById("edit-btn").style.display = "none";
     } else {
       document.getElementById("edit-actions").style.display = "none";
       document.getElementById("edit-btn").style.display = "";
       if (!currentRewards.length) { list.innerHTML = `<div class="empty-state"><p>No rewards yet.</p></div>`; return; }
-      list.innerHTML = currentRewards.map(r => {
-        const canAfford = currentBalance >= r.cost;
-        const unlockBadge = r.unlock_minutes > 0 ? `<span class="unlock-badge">🔓 ${r.unlock_minutes}m</span>` : "";
-        return `<div class="reward-item ${canAfford ? "" : "insufficient"}" onclick="redeem('${r.id}','${escHtml(r.name)}',${r.cost},this)" data-id="${r.id}">
-          <span class="reward-name">${escHtml(r.name)}${unlockBadge}</span>
-          <span class="reward-cost">${r.cost} pts</span>
-        </div>`;
-      }).join("");
+      const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Rewards", emoji: "🎁" }];
+      const known = new Set(cats.map(c => c.id));
+      let html = "";
+      cats.forEach(c => {
+        const items = currentRewards.filter(r => (known.has(r.category) ? r.category : "other") === c.id).sort((a,b) => a.cost - b.cost);
+        if (!items.length) return;
+        html += `<div class="shop-cat">${c.emoji} ${escHtml(c.name)}</div><div class="shop-grid">`;
+        html += items.map(r => {
+          const can = currentBalance >= r.cost;
+          const pct = Math.min(100, currentBalance / r.cost * 100);
+          const unlock = r.unlock_minutes > 0 ? ` · 🔓 ${r.unlock_minutes} min` : "";
+          const sub = can ? `${fmt(r.cost)} pts · you can get it now${unlock}` : `${fmt(r.cost)} pts · ${fmt(r.cost - currentBalance)} to go${unlock}`;
+          const pinned = r.name === pinnedRewardName;
+          return `<div class="shop-item ${can ? "ready" : "locked"}" data-id="${r.id}" onclick="redeem('${r.id}','${escHtml(r.name).replace(/'/g, "\\'")}',${r.cost},this)">
+            <div class="shop-emoji">${r.emoji || c.emoji}</div>
+            <div class="shop-main"><div class="shop-name">${escHtml(r.name)}</div><div class="shop-sub">${sub}</div>
+              ${can ? "" : `<div class="shop-mini"><div style="width:${pct}%"></div></div>`}</div>
+            <button class="shop-pin ${pinned ? "on" : ""}" title="Save for this" onclick="event.stopPropagation();pinReward('${r.id}')">${pinned ? "★" : "☆"}</button>
+          </div>`;
+        }).join("");
+        html += `</div>`;
+      });
+      list.innerHTML = html;
     }
+  }
+
+  function pinReward(id) {
+    const r = currentRewards.find(x => x.id === id); if (!r) return;
+    if (pinnedRewardName === r.name) { pinnedRewardName = null; localStorage.removeItem("pinnedReward"); }
+    else { pinnedRewardName = r.name; localStorage.setItem("pinnedReward", r.name); showToast(`🎯 Saving for ${r.name}`); }
+    renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore);
+  }
+
+  function categorySelect(selected) {
+    const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Other", emoji: "🎁" }];
+    return `<select class="input-category">${cats.map(c => `<option value="${c.id}" ${c.id === (selected || "other") ? "selected" : ""}>${c.emoji} ${escHtml(c.name)}</option>`).join("")}</select>`;
   }
 
   let urgeCallback = null;
@@ -1052,13 +1545,19 @@
       showToast("Error redeeming"); return;
     }
     currentBalance = data.balance;
-    document.getElementById("balance").textContent = currentBalance.toFixed(1);
     el.classList.add("redeemed-flash");
     setTimeout(() => el.classList.remove("redeemed-flash"), 800);
     playRewardSound();
     showToast(`✓ Redeemed! Balance: ${currentBalance.toFixed(1)} pts`);
     renderRewards(); renderNextReward();
+    document.getElementById("balance").textContent = fmt(currentBalance);
+    if (lastScore) { lastScore.balance = currentBalance; renderCoach(lastScore); }
     updateBreakChip(data.breaks_today, data.max_breaks_per_day);
+    if (data.new_badges && data.new_badges.length) queueCelebrations({ new_badges: data.new_badges });
+    else if (!(currentRewards.find(r => r.id === rewardId)?.unlock_minutes > 0)) {
+      celebrationQueue.push({ e: currentRewards.find(r => r.id === rewardId)?.emoji || "🎁", t: "Enjoy it!", x: `You earned ${rewardName}.`, confetti: true });
+      if (celebrationQueue.length === 1) showCelebration();
+    }
 
     // Notification on redeem — delay 1.5 s so Samsung Browser doesn't suppress
     // it while the PWA is still in the foreground
@@ -1107,14 +1606,10 @@
     renderMood(mood);
     const mul = data.active_multiplier;
     const mulChip = document.getElementById("multiplier-chip");
-    if (mul > 1) {
-      mulChip.textContent = `${MOOD_LABELS[mood]} · ${mul}×`;
-      mulChip.style.display = "";
-    } else {
-      mulChip.textContent = `${MOOD_LABELS[mood]} · ${mul}×`;
-      mulChip.style.display = "";
-    }
-    showToast(`Mood set to ${MOOD_LABELS[mood]} · ${mul}× multiplier`);
+    mulChip.textContent = `${MOOD_LABELS[mood]} mood · ${mul}× points`;
+    mulChip.style.display = "";
+    showToast(`Mood set to ${MOOD_LABELS[mood]} · ${mul}× points today`);
+    loadScore();
   }
 
   function updateBreakChip(breaksToday, maxBreaks) {
@@ -1137,12 +1632,14 @@
     row.className = "reward-edit-row"; row.dataset.id = "";
     row.innerHTML = `
       <div class="reward-edit-main">
+        <input class="input-emoji" placeholder="🎁" title="Emoji" style="width:44px;text-align:center" />
         <input class="input-name" placeholder="Reward name" />
-        <input class="input-cost" type="number" min="0" step="0.5" value="1" title="Cost (pts)" />
+        <input class="input-cost" type="number" min="0" step="0.5" value="10" title="Cost (pts)" />
         <input class="input-mins" type="number" min="0" step="1" value="0" title="Break duration (minutes, 0 = no break)" />
         <button class="btn btn-danger" style="padding:6px 10px;flex-shrink:0" onclick="removeRewardRow(this)">✕</button>
       </div>
       <div class="notif-section">
+        <label class="notif-toggle-row">Category ${categorySelect("food")}</label>
         <label class="notif-toggle-row">
           <input type="checkbox" class="input-show-pw" />
           Show special reward password on redeem
@@ -1167,6 +1664,8 @@
       name: row.querySelector(".input-name").value.trim(),
       cost: parseFloat(row.querySelector(".input-cost").value) || 1,
       unlock_minutes: parseInt(row.querySelector(".input-mins").value) || 0,
+      category: row.querySelector(".input-category")?.value || "other",
+      emoji: row.querySelector(".input-emoji")?.value.trim() || "",
       show_password: row.querySelector(".input-show-pw")?.checked ?? false,
       notif_enabled: row.querySelector(".input-notif-enabled")?.checked ?? true,
       notif_title:   row.querySelector(".input-notif-title")?.value.trim() || "",
@@ -1175,7 +1674,7 @@
     const res = await fetch("/api/rewards", { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({rewards}) });
     if (!res.ok) { showToast("Failed to save"); return; }
     currentRewards = (await res.json()).rewards;
-    editMode = false; renderRewards(); renderNextReward(); showToast("Rewards saved!");
+    editMode = false; renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore); showToast("Rewards saved!");
   }
 
   // ── Punishments ────────────────────────────────────────────────────────────
@@ -1598,6 +2097,90 @@
     renderStreakSummary(data.days, data.streak);
     renderHistoryDays(data.days, data.streak);
     renderTransactions(data.transactions);
+    renderBadges(data.achievements || []);
+    loadMoods(moodRange);
+  }
+
+  // ── Mood over time ─────────────────────────────────────────────────────────
+  const MOOD_LEVEL = { awesome: 5, good: 4, fine: 3, bad: 2, terrible: 1 };
+  const MOOD_EMOJI = { awesome: "🤩", good: "😊", fine: "😐", bad: "😔", terrible: "😩" };
+  const MOOD_COLOR = { awesome: "#4ade80", good: "#00c9ad", fine: "#f0c040", bad: "#fb923c", terrible: "#f87171" };
+  let moodRange = 30;
+
+  async function loadMoods(days) {
+    moodRange = days;
+    document.querySelectorAll(".mood-panel .range-btns button").forEach(b => b.classList.toggle("active", +b.dataset.days === days));
+    const res = await fetch("/api/moods?days=" + days); if (!res.ok) return;
+    renderMoodChart((await res.json()).days || []);
+  }
+
+  function renderMoodChart(days) {
+    const wrap = document.getElementById("mood-chart-wrap");
+    const logged = days.filter(d => d.mood);
+    if (!logged.length) {
+      wrap.innerHTML = `<div class="empty-state" style="padding:10px"><p>No moods yet. Each day you pick a mood, it shows up here.</p></div>`;
+      return;
+    }
+    const W = 560, H = 190, L = 30, R = 8, T = 10, B = 24;
+    const n = days.length, step = (W - L - R) / Math.max(1, n - 1);
+    const x = i => L + i * step, y = lv => T + (5 - lv) * ((H - T - B) / 4);
+    let svg = `<svg class="mood-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mood per day">`;
+    ["awesome", "good", "fine", "bad", "terrible"].forEach(m => {
+      const yy = y(MOOD_LEVEL[m]);
+      svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/>`;
+      svg += `<text x="${L - 8}" y="${yy + 5}" font-size="14" text-anchor="end">${MOOD_EMOJI[m]}</text>`;
+    });
+    let path = "", prev = false;
+    days.forEach((d, i) => {
+      if (d.mood) { path += `${prev ? "L" : "M"}${x(i).toFixed(1)},${y(MOOD_LEVEL[d.mood]).toFixed(1)} `; prev = true; }
+      else prev = false;
+    });
+    svg += `<path d="${path}" fill="none" stroke="rgba(124,111,247,0.7)" stroke-width="2" stroke-linejoin="round"/>`;
+    const r = n > 60 ? 3 : 5;
+    days.forEach((d, i) => {
+      if (!d.mood) return;
+      const label = new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(MOOD_LEVEL[d.mood]).toFixed(1)}" r="${r}" fill="${MOOD_COLOR[d.mood]}"><title>${label}: ${MOOD_LABELS[d.mood]} · ${fmt(d.points)} pts</title></circle>`;
+    });
+    const tickEvery = n <= 14 ? 2 : n <= 30 ? 7 : 14;
+    days.forEach((d, i) => {
+      if ((n - 1 - i) % tickEvery) return;
+      const lbl = new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      svg += `<text x="${x(i).toFixed(1)}" y="${H - 6}" font-size="10" fill="#8888a8" text-anchor="middle">${lbl}</text>`;
+    });
+    svg += `</svg>`;
+
+    const counts = {}; logged.forEach(d => counts[d.mood] = (counts[d.mood] || 0) + 1);
+    const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+    const avgPts = arr => arr.length ? arr.reduce((s, d) => s + (d.points || 0), 0) / arr.length : null;
+    const upPts = avgPts(logged.filter(d => MOOD_LEVEL[d.mood] >= 4));
+    const downPts = avgPts(logged.filter(d => MOOD_LEVEL[d.mood] <= 2));
+    const dist = ["awesome", "good", "fine", "bad", "terrible"].filter(m => counts[m])
+      .map(m => `<div style="width:${counts[m] / logged.length * 100}%;background:${MOOD_COLOR[m]}" title="${MOOD_LABELS[m]}: ${counts[m]} days"></div>`).join("");
+    const legend = ["awesome", "good", "fine", "bad", "terrible"].filter(m => counts[m])
+      .map(m => `<span><i style="background:${MOOD_COLOR[m]}"></i>${MOOD_LABELS[m]} ${counts[m]}</span>`).join("");
+    let insight = "";
+    if (upPts !== null && downPts !== null)
+      insight = `<div class="cfg-sub" style="margin-top:10px">On good days you earned ${fmt(upPts)} pts on average, on tough days ${fmt(downPts)}. Tough days still count, and they pay more per task.</div>`;
+
+    wrap.innerHTML = svg + `
+      <div class="mood-dist">${dist}</div>
+      <div class="mood-legend">${legend}</div>
+      <div class="mood-stats">
+        <div class="mood-stat"><b>${MOOD_EMOJI[top]}</b><span>most common</span></div>
+        <div class="mood-stat"><b>${logged.length}/${days.length}</b><span>days checked in</span></div>
+        <div class="mood-stat"><b>${upPts !== null ? fmt(upPts) : "—"}</b><span>avg pts on good days</span></div>
+      </div>${insight}`;
+  }
+
+  function renderBadges(list) {
+    const got = list.filter(b => b.unlocked).length;
+    document.getElementById("badge-count").textContent = `${got}/${list.length} unlocked`;
+    document.getElementById("badge-grid").innerHTML = list.map(b => `
+      <div class="badge-card ${b.unlocked ? "unlocked" : "locked"}">
+        <div class="bi">${b.icon}</div><div class="bt">${escHtml(b.title)}</div>
+        <div class="bd">${b.unlocked ? escHtml(b.desc) : `${escHtml(b.desc)} · ${fmt(b.progress)}/${b.target}`}</div>
+      </div>`).join("");
   }
 
   function renderStreakSummary(days, streak) {
@@ -1639,7 +2222,7 @@
   function renderTransactions(txns) {
     const el = document.getElementById("txn-list");
     if (!txns || !txns.length) { el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;font-size:0.85rem">No transactions yet</div>`; return; }
-    const typeIcon = { earn:"✅", redeem:"🎁", punish:"💀", inactivity:"☠️", streak_bonus:"🔥" };
+    const typeIcon = { earn:"✅", redeem:"🎁", punish:"💀", inactivity:"☠️", streak_bonus:"🔥", quest:"🗺️", forfeit:"🎯" };
     el.innerHTML = txns.map(tx => {
       const amtClass = tx.amount > 0 ? "pos" : tx.amount < 0 ? "neg" : "neu";
       const amtStr = tx.amount > 0 ? `+${tx.amount}` : tx.amount < 0 ? `${tx.amount}` : "—";
@@ -1954,13 +2537,13 @@
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
-  loadRewards();
+  loadRewards().then(() => loadScore());
   loadPunishments();
-  loadScore();
   loadSFStatus();
   initNotifications();
 </script>
 {% endif %}
 
+</div>
 </body>
 </html>
