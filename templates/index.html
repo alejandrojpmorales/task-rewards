@@ -487,6 +487,13 @@
     .wallet-top { display:flex; align-items:center; gap: 12px; }
     .savings-box { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
     .today-grid .task-list { margin: 0; }
+    .wallet-mini { width:100%; display:flex; flex-wrap:wrap; align-items:center; gap: 6px 14px; text-align:left; cursor:pointer;
+      background: linear-gradient(135deg, rgba(240,192,64,0.10), var(--surface) 60%); border:1px solid rgba(240,192,64,0.35);
+      color: var(--text); border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; font-size: 0.9rem; }
+    .wallet-mini b { color: var(--gold); font-size: 1.1rem; }
+    .wallet-mini:hover { border-color: var(--gold); }
+    .wallet-mini-go { margin-left:auto; color: var(--gold); font-weight: 700; font-size: 0.85rem; }
+    .rewards-wrap .wallet-card { margin-bottom: 14px; }
     .today-grid .panel-card .task-item { background: var(--surface2); }
 
     /* ── Desktop ─────────────────────────────────────────────────── */
@@ -598,6 +605,7 @@
 <!-- Tab bar -->
 <div class="tab-bar">
   <button class="tab-btn active" id="tab-today"    onclick="switchTab('today')">⭐ Today</button>
+  <button class="tab-btn"        id="tab-rewards"  onclick="switchTab('rewards')">🛍️ Rewards</button>
   <button class="tab-btn"        id="tab-tasks"    onclick="switchTab('tasks')">📋 Tasks</button>
   <button class="tab-btn"        id="tab-habits"   onclick="switchTab('habits')">🌱 Habits</button>
   <button class="tab-btn"        id="tab-history"  onclick="switchTab('history')">📅 History</button>
@@ -669,10 +677,15 @@
   </div>
 </div>
 
+<button class="wallet-mini" onclick="switchTab('rewards')">
+  <span>🪙 <b id="balance-mini">—</b> points to spend</span>
+  <span id="saving-mini" class="cfg-sub"></span>
+  <span class="wallet-mini-go">🛍️ Rewards →</span>
+</button>
+
 <div class="today-grid">
-  <!-- 3. Your day: mood → what to do → what you did -->
+  <!-- Your day: mood → what to do → what you did -->
   <section>
-    <div class="col-title"><span class="col-num">1</span> Your day</div>
 
     <div class="mood-line" id="mood-line">
       <span class="mood-line-emoji" id="mood-line-emoji">🙂</span>
@@ -692,9 +705,14 @@
     </div>
   </section>
 
+</div>
+
+</div><!-- end panel-today -->
+
+<!-- ═══════════════ REWARDS TAB ═══════════════ -->
+<div id="panel-rewards" style="display:none">
   <!-- 4. Your rewards: points → saving for → shop -->
-  <section>
-    <div class="col-title"><span class="col-num">2</span> Your rewards</div>
+  <section class="rewards-wrap">
 
     <div class="panel-card wallet-card">
       <div class="wallet-top">
@@ -758,9 +776,7 @@
       </div>
     </details>
   </section>
-</div>
-
-</div><!-- end panel-today -->
+</div><!-- end panel-rewards -->
 
 <!-- ═══════════════ TASKS TAB ═══════════════ -->
 <div id="panel-tasks" style="display:none">
@@ -1113,7 +1129,7 @@
     document.getElementById("goal-big").textContent = total >= goal ? "Daily goal reached 🎉" : `${fmt(goal - total)} pts to your goal`;
     document.getElementById("done-count").textContent = (d.items || []).length ? `${d.items.length} item${d.items.length === 1 ? "" : "s"} · ${fmt(total)} pts` : "";
 
-    document.getElementById("balance").textContent = fmt(d.balance);
+    document.getElementById("balance").textContent = fmt(d.balance); setMini(fmt(d.balance));
     document.getElementById("balance-cap-label").textContent = d.balance_cap ? `points to spend (max ${d.balance_cap})` : "points to spend";
     document.getElementById("bonus-line").textContent = d.bonus_today ? `+${fmt(d.bonus_today)} bonus today 🎁` : "Quests and streaks give bonus points";
   }
@@ -1357,11 +1373,12 @@
   function renderNextReward() {
     const wrap = document.getElementById("next-reward-wrap");
     const target = savingsTarget();
-    if (!target) { wrap.style.display = "none"; return; }
+    if (!target) { wrap.style.display = "none"; document.getElementById("saving-mini").textContent = ""; return; }
     wrap.style.display = "";
     const pct = Math.min(100, (currentBalance / target.cost) * 100);
     document.getElementById("next-reward-bar").style.width = pct + "%";
     document.getElementById("next-reward-label").textContent = `${target.emoji || "🎁"} ${target.name}`;
+    document.getElementById("saving-mini").textContent = `Saving for ${target.emoji || "🎁"} ${target.name}`;
     document.getElementById("next-reward-pts").textContent = `${fmt(currentBalance)} / ${fmt(target.cost)} pts`;
     const need = target.cost - currentBalance;
     let eta = "";
@@ -1578,7 +1595,7 @@
     playRewardSound();
     showToast(`✓ Redeemed! Balance: ${currentBalance.toFixed(1)} pts`);
     renderRewards(); renderNextReward();
-    document.getElementById("balance").textContent = fmt(currentBalance);
+    document.getElementById("balance").textContent = fmt(currentBalance); setMini(fmt(currentBalance));
     if (lastScore) { lastScore.balance = currentBalance; renderCoach(lastScore); }
     updateBreakChip(data.breaks_today, data.max_breaks_per_day);
     if (data.new_badges && data.new_badges.length) queueCelebrations({ new_badges: data.new_badges });
@@ -1751,7 +1768,7 @@
       const data = await res.json();
       if (!res.ok) { showToast("Error"); return; }
       currentBalance = data.balance;
-      document.getElementById("balance").textContent = currentBalance.toFixed(1);
+      document.getElementById("balance").textContent = currentBalance.toFixed(1); setMini(currentBalance.toFixed(1));
       showToast(`💀 −${cost} pts. Balance: ${currentBalance.toFixed(1)}`);
       renderRewards(); renderNextReward();
     });
@@ -1808,8 +1825,10 @@
   }
 
   // ── Tabs ───────────────────────────────────────────────────────────────────
+  function setMini(v) { const el = document.getElementById("balance-mini"); if (el) el.textContent = v; }
+
   function switchTab(tab) {
-    ["today","tasks","habits","history","settings"].forEach(t => {
+    ["today","rewards","tasks","habits","history","settings"].forEach(t => {
       document.getElementById(`panel-${t}`).style.display = t === tab ? "" : "none";
       document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
     });
