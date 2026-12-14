@@ -935,6 +935,17 @@
     <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
 
+  <div class="section-title" style="margin-bottom:16px">Sound &amp; vibration</div>
+  <div class="card" style="margin-bottom:24px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="cfg-row"><div><div class="cfg-label">🔊 Sounds</div><div class="cfg-sub">When you earn points, finish quests, level up or redeem</div></div><input id="fx-sound" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
+      <div class="cfg-row"><div><div class="cfg-label">📳 Vibration</div><div class="cfg-sub">Phone only</div></div><input id="fx-vibe" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
+      <div class="cfg-row"><span class="cfg-label">Volume</span><input id="fx-vol" type="range" min="0" max="100" step="5" oninput="saveFxSettings()" style="width:140px" /></div>
+      <div id="fx-vibe-note" style="display:none;font-size:0.78rem;color:var(--muted)">This browser can't vibrate (iPhone browsers don't allow it). Sounds still work.</div>
+    </div>
+    <button class="btn btn-primary" onclick="testFx()" style="width:100%;margin-top:16px;padding:11px;text-align:center">▶ Try it</button>
+  </div>
+
   <div class="section-title" style="margin-bottom:16px">Notifications</div>
   <div class="card" style="margin-bottom:24px">
     <div style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
@@ -1254,7 +1265,7 @@
         const pts = fresh.reduce((s, i) => s + (i.score || 0), 0);
         floatPoints(`+${fmt(pts)}`);
         showToast(fresh.length === 1 ? `✅ +${fmt(pts)} pts: ${fresh[0].title || fresh[0].name || "done"}` : `✅ ${fresh.length} new items · +${fmt(pts)} pts`);
-        playRewardSound();
+        fx(pts < 0 ? "lose" : "points");
       }
     }
     Object.keys(localStorage).filter(k => k.startsWith("seenItems:") && k !== key).forEach(k => localStorage.removeItem(k));
@@ -1278,11 +1289,11 @@
     const ev = d.streak_events || {};
     if (ev.comeback) q.push({ e: "🌅", t: "Welcome back!", x: "Coming back is the hardest part, and you did it." });
     if (ev.freeze_used) q.push({ e: "🧊", t: "A freeze saved your streak", x: `You missed ${ev.freeze_used} day${ev.freeze_used > 1 ? "s" : ""}, but your ${d.streak}-day streak is safe.` });
-    if (d.goal_hit_now) q.push({ e: "🎯", t: "Daily goal reached!", x: `${fmt(d.today_total)} pts today. Proud of you.`, confetti: true });
-    (d.new_quests || []).forEach(qq => q.push({ e: qq.icon, t: "Quest complete!", x: `${qq.title} · +${fmt(qq.reward)} pts` }));
+    if (d.goal_hit_now) q.push({ e: "🎯", t: "Daily goal reached!", x: `${fmt(d.today_total)} pts today. Proud of you.`, confetti: true, fx: "goal" });
+    (d.new_quests || []).forEach(qq => q.push({ e: qq.icon, t: "Quest complete!", x: `${qq.title} · +${fmt(qq.reward)} pts`, fx: "goal" }));
     if (ev.freeze_earned) q.push({ e: "❄️", t: "You earned a streak freeze", x: "If you miss a day, it keeps your streak safe." });
-    if (d.level_up && d.level) q.push({ e: "⭐", t: `Level ${d.level.level}: ${d.level.title}!`, x: "You leveled up. Keep going!", confetti: true });
-    (d.new_badges || []).forEach(b => q.push({ e: b.icon, t: `New badge: ${b.title}`, x: b.desc, confetti: true }));
+    if (d.level_up && d.level) q.push({ e: "⭐", t: `Level ${d.level.level}: ${d.level.title}!`, x: "You leveled up. Keep going!", confetti: true, fx: "level" });
+    (d.new_badges || []).forEach(b => q.push({ e: b.icon, t: `New badge: ${b.title}`, x: b.desc, confetti: true, fx: "level" }));
     if (!q.length) return;
     const wasEmpty = !celebrationQueue.length;
     celebrationQueue.push(...q);
@@ -1299,7 +1310,7 @@
     m.style.display = "flex";
     const em = document.getElementById("celebrate-emoji");
     em.style.animation = "none"; void em.offsetWidth; em.style.animation = "";
-    playRewardSound();
+    fx(c.fx || "points");
     if (c.confetti) confetti();
   }
   function nextCelebration() { celebrationQueue.shift(); showCelebration(); if (!celebrationQueue.length) maybeAskMood(lastScore); }
@@ -1364,7 +1375,7 @@
   }
   async function demoForfeitMiss() {
     const r = await fetch("/api/demo/forfeit-miss", { method: "POST" }).then(x => x.json());
-    if (r.ok) showToast(`❌ Missed Forfeit goal: ${r.name} (−${r.penalty} pts)`);
+    if (r.ok) { showToast(`❌ Missed Forfeit goal: ${r.name} (−${r.penalty} pts)`); fx("lose"); }
     else showToast("All sample Forfeit goals are already missed today");
     loadScore();
   }
@@ -1641,7 +1652,7 @@
     updateBreakChip(data.breaks_today, data.max_breaks_per_day);
     if (data.new_badges && data.new_badges.length) queueCelebrations({ new_badges: data.new_badges });
     else if (!(currentRewards.find(r => r.id === rewardId)?.unlock_minutes > 0)) {
-      celebrationQueue.push({ e: currentRewards.find(r => r.id === rewardId)?.emoji || "🎁", t: "Enjoy it!", x: `You earned ${rewardName}.`, confetti: true });
+      celebrationQueue.push({ e: currentRewards.find(r => r.id === rewardId)?.emoji || "🎁", t: "Enjoy it!", x: `You earned ${rewardName}.`, confetti: true, fx: "tap" });
       if (celebrationQueue.length === 1) showCelebration();
     }
 
@@ -1696,7 +1707,7 @@
     });
     if (!res.ok) { showToast("Error setting mood"); return; }
     const data = await res.json();
-    renderMood(mood);
+    renderMood(mood); fx("mood");
     const mul = data.active_multiplier;
     const mulChip = document.getElementById("multiplier-chip");
     mulChip.textContent = `${mul}× points on tasks today`;
@@ -1810,7 +1821,7 @@
       if (!res.ok) { showToast("Error"); return; }
       currentBalance = data.balance;
       document.getElementById("balance").textContent = currentBalance.toFixed(1); setMini(currentBalance.toFixed(1));
-      showToast(`💀 −${cost} pts. Balance: ${currentBalance.toFixed(1)}`);
+      showToast(`💀 −${cost} pts. Balance: ${currentBalance.toFixed(1)}`); fx("lose");
       renderRewards(); renderNextReward();
     });
   }
@@ -1876,7 +1887,7 @@
     if (tab === "tasks")   loadPending();
     if (tab === "habits")  loadHabitsMap();
     if (tab === "history") loadHistory();
-    if (tab === "settings") { loadConfig(); loadSFStatus(); }
+    if (tab === "settings") { loadConfig(); loadSFStatus(); loadFxSettings(); }
   }
 
   // ── Settings ───────────────────────────────────────────────────────────────
@@ -2600,48 +2611,85 @@
       `Service Worker: <strong>${swState}</strong>`;
   }
 
-  // ── Sounds ──────────────────────────────────────────────────────────────────
+  // ── Sound + vibration feedback ──────────────────────────────────────────────
+  // Short synthesized sounds (no files) + phone vibration. Browsers only allow
+  // sound after the first tap, so the audio context is unlocked on first touch.
+  const FX = {
+    get sound() { return localStorage.getItem("fxSound") !== "off"; },
+    get vibe()  { return localStorage.getItem("fxVibe")  !== "off"; },
+    get vol()   { const v = parseFloat(localStorage.getItem("fxVol")); return isNaN(v) ? 0.7 : v; },
+  };
+  let _ctx = null;
   function _audioCtx() {
-    try { return new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return null; }
+    if (!_ctx) { try { _ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return null; } }
+    if (_ctx.state === "suspended") _ctx.resume().catch(() => {});
+    return _ctx;
   }
+  ["pointerdown", "touchstart", "keydown"].forEach(ev =>
+    window.addEventListener(ev, () => { if (FX.sound) _audioCtx(); }, { once: true, passive: true }));
 
-  /** Soft "pop" played when a reward button is tapped */
-  function playSoftClick() {
-    const ctx = _audioCtx(); if (!ctx) return;
-    const osc = ctx.createOscillator(), g = ctx.createGain();
-    osc.connect(g); g.connect(ctx.destination);
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(540, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 0.055);
-    g.gain.setValueAtTime(0.12, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.055);
-    osc.start(); osc.stop(ctx.currentTime + 0.06);
+  function _tone(ctx, freq, t, dur, { type = "sine", gain = 0.2, slideTo = null } = {}) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    o.connect(g); g.connect(ctx.destination);
+    const peak = gain * FX.vol;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.02);
   }
+  const SFX = {
+    // soft tap
+    tap:     ctx => _tone(ctx, 540, ctx.currentTime, 0.06, { slideTo: 260, gain: 0.12 }),
+    // points gained: bright two-note "ding"
+    points:  ctx => { const t = ctx.currentTime;
+      _tone(ctx, 987.77, t, 0.18, { gain: 0.18 }); _tone(ctx, 1318.5, t + 0.08, 0.35, { gain: 0.18 });
+      _tone(ctx, 2637, t + 0.08, 0.15, { type: "triangle", gain: 0.05 }); },
+    // quest / daily goal: chime chord
+    goal:    ctx => { const t = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => _tone(ctx, f, t + i * 0.07, 0.6, { gain: 0.15 })); },
+    // level up / badge: little fanfare
+    level:   ctx => { const t = ctx.currentTime;
+      [[392, 0], [523.25, 0.12], [659.25, 0.24], [783.99, 0.36], [1046.5, 0.5]].forEach(([f, d], i) =>
+        _tone(ctx, f, t + d, i === 4 ? 0.8 : 0.18, { type: "triangle", gain: 0.2 }));
+      _tone(ctx, 2093, t + 0.5, 0.5, { gain: 0.06 }); },
+    // reward redeemed: coin sparkle arpeggio
+    reward:  ctx => { const t = ctx.currentTime;
+      [440, 554.37, 659.25, 880, 1108.7].forEach((f, i) => {
+        _tone(ctx, f, t + i * 0.08, 0.4, { gain: 0.18 });
+        _tone(ctx, f * 2, t + i * 0.08, 0.18, { type: "triangle", gain: 0.06 }); }); },
+    // mood saved: soft warm tone
+    mood:    ctx => { const t = ctx.currentTime;
+      _tone(ctx, 392, t, 0.5, { gain: 0.14 }); _tone(ctx, 587.33, t + 0.1, 0.6, { gain: 0.12 }); },
+    // points lost: gentle low "boop", not harsh
+    lose:    ctx => _tone(ctx, 330, ctx.currentTime, 0.35, { slideTo: 196, gain: 0.16 }),
+  };
+  const VIBE = {
+    tap: [10], points: [30, 40, 30], goal: [60, 50, 60, 50, 120], level: [80, 60, 80, 60, 200],
+    reward: [40, 40, 40, 40, 160], mood: [25], lose: [200],
+  };
+  function fx(kind) {
+    if (FX.sound) { const ctx = _audioCtx(); if (ctx && SFX[kind]) try { SFX[kind](ctx); } catch (e) {} }
+    if (FX.vibe && navigator.vibrate && VIBE[kind]) try { navigator.vibrate(VIBE[kind]); } catch (e) {}
+  }
+  // Older names still used around the page
+  function playSoftClick()   { fx("tap"); }
+  function playRewardSound() { fx("reward"); }
 
-  /** Ascending coin arpeggio played when a reward is successfully redeemed */
-  function playRewardSound() {
-    const ctx = _audioCtx(); if (!ctx) return;
-    // A-major arpeggio: A4 → C#5 → E5 → A5
-    [440, 554.37, 659.25, 880].forEach((freq, i) => {
-      const t = ctx.currentTime + i * 0.1;
-      // Warm sine for body
-      const s = ctx.createOscillator(), sg = ctx.createGain();
-      s.type = "sine"; s.frequency.value = freq;
-      s.connect(sg); sg.connect(ctx.destination);
-      sg.gain.setValueAtTime(0, t);
-      sg.gain.linearRampToValueAtTime(0.20, t + 0.012);
-      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-      s.start(t); s.stop(t + 0.46);
-      // Sparkle triangle (octave up, softer)
-      const tr = ctx.createOscillator(), tg = ctx.createGain();
-      tr.type = "triangle"; tr.frequency.value = freq * 2;
-      tr.connect(tg); tg.connect(ctx.destination);
-      tg.gain.setValueAtTime(0, t);
-      tg.gain.linearRampToValueAtTime(0.07, t + 0.010);
-      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      tr.start(t); tr.stop(t + 0.23);
-    });
+  function loadFxSettings() {
+    const s = document.getElementById("fx-sound"), v = document.getElementById("fx-vibe"), vol = document.getElementById("fx-vol");
+    if (!s) return;
+    s.checked = FX.sound; v.checked = FX.vibe; vol.value = Math.round(FX.vol * 100);
+    const note = document.getElementById("fx-vibe-note");
+    if (note) note.style.display = navigator.vibrate ? "none" : "block";
   }
+  function saveFxSettings() {
+    localStorage.setItem("fxSound", document.getElementById("fx-sound").checked ? "on" : "off");
+    localStorage.setItem("fxVibe",  document.getElementById("fx-vibe").checked  ? "on" : "off");
+    localStorage.setItem("fxVol",   (parseInt(document.getElementById("fx-vol").value, 10) || 0) / 100);
+  }
+  function testFx() { saveFxSettings(); fx("reward"); }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
   function escHtml(str) { return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
