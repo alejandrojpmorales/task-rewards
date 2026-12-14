@@ -1098,7 +1098,8 @@ def demo_login():
     session.clear()
     session["demo"] = True
     session["access_token"] = "demo"
-    if kv_get("wallet") is None:
+    w = kv_get("wallet")
+    if w is None or any(is_break_reward(r) for r in (w.get("rewards") or [])):
         seed_demo_wallet()
     return redirect("/")
 
