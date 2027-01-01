@@ -2139,6 +2139,18 @@ def update_punishments():
     return jsonify({"punishments": wallet["punishments"]})
 
 
+@app.route("/api/rewards/<reward_id>", methods=["DELETE"])
+def delete_reward(reward_id):
+    """Take one reward out of the shop, e.g. a one-time treat already redeemed.
+    Its redemption stays in History. Removing it twice is harmless."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    wallet = load_wallet()
+    wallet["rewards"] = [r for r in wallet["rewards"] if r["id"] != reward_id]
+    save_wallet(wallet)
+    return jsonify({"rewards": wallet["rewards"]})
+
+
 @app.route("/api/rewards", methods=["PUT"])
 def update_rewards():
     if "access_token" not in session:

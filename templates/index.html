@@ -750,7 +750,14 @@
     <div class="celebrate-emoji" id="celebrate-emoji">🎉</div>
     <div class="celebrate-title" id="celebrate-title"></div>
     <div class="celebrate-text" id="celebrate-text"></div>
-    <button class="btn btn-primary" style="width:100%;padding:12px" onclick="nextCelebration()">Nice!</button>
+    <button class="btn btn-primary" id="celebrate-ok" style="width:100%;padding:12px" onclick="nextCelebration()">Nice!</button>
+    <div id="celebrate-ask" style="display:none">
+      <div class="celebrate-text" style="color:var(--text);margin-bottom:12px"><b>Was this a one-time reward?</b><br>You can remove it from your shop. It stays in your History.</div>
+      <div class="modal-actions">
+        <button class="btn" id="ask-remove" onclick="removeRedeemed()">Remove it</button>
+        <button class="btn btn-primary" onclick="nextCelebration()">Keep it</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1526,12 +1533,27 @@
     document.getElementById("celebrate-emoji").textContent = c.e;
     document.getElementById("celebrate-title").textContent = c.t;
     document.getElementById("celebrate-text").textContent = c.x;
+    document.getElementById("celebrate-ok").style.display = c.rewardId ? "none" : "";
+    document.getElementById("celebrate-ask").style.display = c.rewardId ? "" : "none";
     const m = document.getElementById("celebrate-modal");
     m.style.display = "flex";
     const em = document.getElementById("celebrate-emoji");
     em.style.animation = "none"; void em.offsetWidth; em.style.animation = "";
     fx(c.fx || "points");
     if (c.confetti) confetti();
+  }
+  async function removeRedeemed() {
+    const { rewardId, rewardName } = celebrationQueue[0], btn = document.getElementById("ask-remove");
+    btn.disabled = true;
+    let res = null;
+    try { res = await fetch(`/api/rewards/${encodeURIComponent(rewardId)}`, { method: "DELETE" }); } catch (e) {}
+    btn.disabled = false;
+    if (!res || !res.ok) { showToast("Couldn't remove it. Try again."); return; }
+    currentRewards = (await res.json()).rewards;
+    if (pinnedRewardName === rewardName) { pinnedRewardName = null; localStorage.removeItem("pinnedReward"); }
+    renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore);
+    showToast(`${rewardName} removed from your shop`);
+    nextCelebration();
   }
   function nextCelebration() { celebrationQueue.shift(); showCelebration(); if (!celebrationQueue.length) maybeAskMood(lastScore); }
 
@@ -1871,11 +1893,13 @@
     document.getElementById("balance").textContent = fmt(currentBalance); setMini(fmt(currentBalance));
     if (lastScore) { lastScore.balance = currentBalance; renderCoach(lastScore); }
     updateBreakChip(data.breaks_today, data.max_breaks_per_day);
-    if (data.new_badges && data.new_badges.length) queueCelebrations({ new_badges: data.new_badges });
-    else if (!(currentRewards.find(r => r.id === rewardId)?.unlock_minutes > 0)) {
-      celebrationQueue.push({ e: currentRewards.find(r => r.id === rewardId)?.emoji || "🎁", t: "Enjoy it!", x: `You earned ${rewardName}.`, confetti: true, fx: "tap" });
+    const redeemed = currentRewards.find(r => r.id === rewardId);
+    if (!(redeemed?.unlock_minutes > 0)) {
+      // data.redeemed, not rewardName: the shop passes that one already escaped
+      celebrationQueue.push({ e: redeemed?.emoji || "🎁", t: "Enjoy it!", x: `You earned ${data.redeemed}.`, confetti: true, fx: "tap", rewardId, rewardName: data.redeemed });
       if (celebrationQueue.length === 1) showCelebration();
     }
+    if (data.new_badges && data.new_badges.length) queueCelebrations({ new_badges: data.new_badges });
 
     // Notification on redeem — delay 1.5 s so Samsung Browser doesn't suppress
     // it while the PWA is still in the foreground
