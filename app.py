@@ -52,10 +52,8 @@ REDIRECT_URI = os.environ.get("REDIRECT_URI", "http://localhost:5000/callback")
 BASE_URL = "https://api.ticktick.com/open/v1"
 
 FROG_TAG = "🐸"
-POMODORO_TAG_2 = "2⏱️"
-POMODORO_TAG_4 = "4⏱️"
-POMODORO_TAG_6 = "6⏱️"
-POMODORO_TAG_8 = "8⏱️"
+# "3⏱️" means the task takes 3 pomodoros; without a tag it takes one (or less)
+_POMO_TAG = re.compile(r"(\d{1,2})\s*⏱\ufe0f?")
 HIGH_PRIORITY = 5
 
 # Maps TickTick timer name → scoring key
@@ -76,10 +74,7 @@ DEFAULT_SCORING = {
     "base_task":          1.0,
     "priority_high":      0.5,
     "tag_frog":           0.8,
-    "tag_pomo2":          0.3,
-    "tag_pomo4":          0.8,
-    "tag_pomo6":          1.2,
-    "tag_pomo8":          1.6,
+    "pomo_extra":         0.3,   # for each pomodoro beyond the first
     "habit":              1.0,
     "habit_important":    1.5,
     "forfeit_goal":       2.0,
@@ -322,6 +317,12 @@ def kv_set(key: str, value):
 # Scoring
 # ---------------------------------------------------------------------------
 
+def task_pomos(tags) -> int:
+    """Pomodoros a task takes, from its N⏱️ tag (the largest if it has several)."""
+    found = [_POMO_TAG.fullmatch(t.strip()) for t in tags or []]
+    return max([1] + [int(m.group(1)) for m in found if m])
+
+
 def task_score(task, scoring=None):
     s = scoring or DEFAULT_SCORING
     score = s.get("base_task", DEFAULT_SCORING["base_task"])
@@ -335,20 +336,19 @@ def task_score(task, scoring=None):
         b = s.get("tag_frog", DEFAULT_SCORING["tag_frog"])
         score += b
         breakdown.append(f"🐸 +{b}")
-    for tag, key in [(POMODORO_TAG_2, "tag_pomo2"), (POMODORO_TAG_4, "tag_pomo4"), (POMODORO_TAG_6, "tag_pomo6"), (POMODORO_TAG_8, "tag_pomo8")]:
-        if tag in tags:
-            b = s.get(key, DEFAULT_SCORING[key])
-            score += b
-            breakdown.append(f"{tag} +{b}")
+    pomos = task_pomos(tags)
+    b = round((pomos - 1) * s.get("pomo_extra", DEFAULT_SCORING["pomo_extra"]), 2)
+    if b:
+        score += b
+        breakdown.append(f"{pomos}⏱️ +{b}")
     return round(score, 1), breakdown
 
 
 def points_guide(scoring: dict) -> dict:
     """What task_score adds for each thing, so the editor can show it live."""
     get = lambda k: scoring.get(k, DEFAULT_SCORING[k])
-    return {"base": get("base_task"), "high": get("priority_high"), "tags": {
-        FROG_TAG: get("tag_frog"), POMODORO_TAG_2: get("tag_pomo2"), POMODORO_TAG_4: get("tag_pomo4"),
-        POMODORO_TAG_6: get("tag_pomo6"), POMODORO_TAG_8: get("tag_pomo8")}}
+    return {"base": get("base_task"), "high": get("priority_high"), "pomo_extra": get("pomo_extra"),
+            "tags": {FROG_TAG: get("tag_frog")}}
 
 
 def habit_completion_percent(habit):
@@ -435,8 +435,8 @@ def load_wallet() -> dict:
         if "scoring" not in w:
             w["scoring"] = DEFAULT_SCORING.copy()
         else:
-            if "tag_pomo" in w["scoring"] and "tag_pomo4" not in w["scoring"]:
-                w["scoring"]["tag_pomo4"] = w["scoring"].pop("tag_pomo")
+            if "pomo_extra" not in w["scoring"] and "tag_pomo2" in w["scoring"]:
+                w["scoring"]["pomo_extra"] = w["scoring"]["tag_pomo2"]   # 2⏱️ keeps its value
             for key, default in DEFAULT_SCORING.items():
                 w["scoring"].setdefault(key, default)
         w.setdefault("secure_folder", {"password": None, "active_unlock": None})
@@ -1079,12 +1079,8 @@ def estimate_task_hours(task: dict) -> tuple:
         except Exception:
             pass
 
-    tags = task.get("tags") or []
-    if "8⏱️" in tags: return 6.0, 8.0
-    if "6⏱️" in tags: return 4.0, 6.0
-    if "4⏱️" in tags: return 2.0, 4.0
-    if "2⏱️" in tags: return 1.0, 2.0
-    return 0.0, 1.0   # no tag → ≤ 1 h
+    n = task_pomos(task.get("tags"))
+    return (max(n / 2, n - 2.0), float(n)) if n > 1 else (0.0, 1.0)   # no tag → ≤ 1 h
 
 
 def pending_entry(task: dict, project: dict, scoring: dict) -> dict:
@@ -1185,7 +1181,7 @@ DEMO_PROJECTS = [
     {"id": "demo-creative", "name": "Creative", "color": "#b565c9"},
     {"id": "demo-health", "name": "Health", "color": "#3fa66b"},
 ]
-DEMO_TAGS = [{"name": "🐸", "label": "🐸", "color": "#3fa66b"}, {"name": "2⏱️", "label": "2⏱️"}, {"name": "4⏱️", "label": "4⏱️"},
+DEMO_TAGS = [{"name": "🐸", "label": "🐸", "color": "#3fa66b"}, {"name": "2⏱️", "label": "2⏱️"}, {"name": "3⏱️", "label": "3⏱️"}, {"name": "4⏱️", "label": "4⏱️"},
              {"name": "calls", "label": "Calls", "color": "#4a90d9"}, {"name": "someday", "label": "Someday"}]
 # "day" is the due day relative to today (None = no date)
 DEMO_PENDING = [
@@ -1195,7 +1191,7 @@ DEMO_PENDING = [
     {"id": "demo-p6", "title": "Buy oat milk and fruit", "project": "demo-personal", "priority": 0, "tags": [], "day": 0},
     {"id": "demo-p4", "title": "Paint study: portrait eyes", "project": "demo-creative", "priority": 0, "tags": ["2⏱️"], "day": 1},
     {"id": "demo-p5", "title": "Gym session", "project": "demo-health", "priority": 5, "tags": [], "day": 3},
-    {"id": "demo-p7", "title": "Sort holiday photos", "project": "demo-creative", "priority": 0, "tags": ["2⏱️"], "day": None},
+    {"id": "demo-p7", "title": "Sort holiday photos", "project": "demo-creative", "priority": 0, "tags": ["3⏱️"], "day": None},
 ]
 
 

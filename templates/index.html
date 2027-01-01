@@ -1282,10 +1282,7 @@
       <div class="cfg-row"><span class="cfg-label">📝 Base task score</span><input id="cfg-base" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">⚡ High priority</span><input id="cfg-priority" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">🐸 Frog tag</span><input id="cfg-frog" type="number" min="0" step="0.1" class="cfg-input" /></div>
-      <div class="cfg-row"><span class="cfg-label">2⏱️ Pomo tag <span class="cfg-sub">(1–2h)</span></span><input id="cfg-pomo2" type="number" min="0" step="0.1" class="cfg-input" /></div>
-      <div class="cfg-row"><span class="cfg-label">4⏱️ Pomo tag <span class="cfg-sub">(3–4h)</span></span><input id="cfg-pomo4" type="number" min="0" step="0.1" class="cfg-input" /></div>
-      <div class="cfg-row"><span class="cfg-label">6⏱️ Pomo tag <span class="cfg-sub">(4–6h)</span></span><input id="cfg-pomo6" type="number" min="0" step="0.1" class="cfg-input" /></div>
-      <div class="cfg-row"><span class="cfg-label">8⏱️ Pomo tag <span class="cfg-sub">(6–8h)</span></span><input id="cfg-pomo8" type="number" min="0" step="0.1" class="cfg-input" /></div>
+      <div class="cfg-row"><div><div class="cfg-label">⏱️ Each extra pomodoro</div><div class="cfg-sub" id="pomo-preview"></div></div><input id="cfg-pomo-extra" type="number" min="0" step="0.1" class="cfg-input" oninput="pomoPreview()" /></div>
       <div class="cfg-row"><span class="cfg-label">✅ Habit check-in</span><input id="cfg-habit" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">❗ Important habit check-in</span><input id="cfg-habit-important" type="number" min="0" step="0.1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">🎯 Forfeit goal approved</span><input id="cfg-forfeit" type="number" min="0" step="0.1" class="cfg-input" /></div>
@@ -2294,10 +2291,7 @@
       else {
         if (t.priority === 5)              badges.push(`<span class="badge badge-priority">⚡ High</span>`);
         if ((t.tags||[]).includes("🐸"))   badges.push(`<span class="badge badge-frog">🐸 Frog</span>`);
-        if ((t.tags||[]).includes("4⏱️")) badges.push(`<span class="badge badge-pomo">4⏱️</span>`);
-        if ((t.tags||[]).includes("6⏱️")) badges.push(`<span class="badge badge-pomo">6⏱️</span>`);
-        if ((t.tags||[]).includes("8⏱️")) badges.push(`<span class="badge badge-pomo">8⏱️</span>`);
-        if ((t.tags||[]).includes("2⏱️")) badges.push(`<span class="badge badge-pomo">2⏱️</span>`);
+        if (pomosIn(t.tags || []) > 1)     badges.push(`<span class="badge badge-pomo">${pomosIn(t.tags)}⏱️</span>`);
       }
       return `<div class="task-item"><div class="task-info"><div class="task-title">${escHtml(t.title)}</div><div class="task-badges">${badges.join("")}</div></div><div class="task-score">+${t.score}</div></div>`;
     }).join("");
@@ -2413,10 +2407,8 @@
     document.getElementById("cfg-base").value          = s.base_task     ?? 1.0;
     document.getElementById("cfg-priority").value      = s.priority_high ?? 0.5;
     document.getElementById("cfg-frog").value          = s.tag_frog      ?? 0.8;
-    document.getElementById("cfg-pomo2").value         = s.tag_pomo2     ?? 0.3;
-    document.getElementById("cfg-pomo4").value         = s.tag_pomo4     ?? 0.8;
-    document.getElementById("cfg-pomo6").value         = s.tag_pomo6     ?? 1.2;
-    document.getElementById("cfg-pomo8").value         = s.tag_pomo8     ?? 1.6;
+    document.getElementById("cfg-pomo-extra").value    = s.pomo_extra    ?? 0.3;
+    pomoPreview();
     document.getElementById("cfg-habit").value         = s.habit         ?? 1.0;
     document.getElementById("cfg-habit-important").value = s.habit_important ?? 1.5;
     document.getElementById("cfg-forfeit").value       = s.forfeit_goal  ?? 2.0;
@@ -2459,10 +2451,7 @@
       base_task:                   parseFloat(document.getElementById("cfg-base").value)           || 1,
       priority_high:               parseFloat(document.getElementById("cfg-priority").value)       || 0,
       tag_frog:                    parseFloat(document.getElementById("cfg-frog").value)           || 0,
-      tag_pomo2:                   parseFloat(document.getElementById("cfg-pomo2").value)          || 0,
-      tag_pomo4:                   parseFloat(document.getElementById("cfg-pomo4").value)          || 0,
-      tag_pomo6:                   parseFloat(document.getElementById("cfg-pomo6").value)          || 0,
-      tag_pomo8:                   parseFloat(document.getElementById("cfg-pomo8").value)          || 0,
+      pomo_extra:                  parseFloat(document.getElementById("cfg-pomo-extra").value)     || 0,
       habit:                       parseFloat(document.getElementById("cfg-habit").value)          || 0,
       habit_important:             parseFloat(document.getElementById("cfg-habit-important").value) || 0,
       forfeit_goal:                parseFloat(document.getElementById("cfg-forfeit").value)        || 0,
@@ -2550,6 +2539,13 @@
   function dot(color) { return `<span class="tk-dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(color || "") ? color : "#a5a3ab"}"></span>`; }
   function openList(id) { currentList = id; localStorage.setItem("taskList", id); renderWorkspace(); }
   // What a task really pays today, mood multiplier included
+  // "3⏱️" = 3 pomodoros; no tag = one or less. Only those beyond the first add points
+  const pomosIn = tags => Math.max(1, ...tags.map(n => +(/^(\d{1,2})\s*⏱\ufe0f?$/.exec(n.trim()) || [])[1] || 1));
+  const tagValue = n => pending.points.tags[n] || (pomosIn([n]) - 1) * pending.points.pomo_extra;
+  function pomoPreview() {
+    const each = parseFloat($("cfg-pomo-extra").value) || 0;
+    $("pomo-preview").textContent = [2, 3, 4].map(n => `${n}⏱️ +${fmt((n - 1) * each)}`).join(" · ");
+  }
   function taskPoints(t) { return t.score * ((lastScore && lastScore.active_multiplier) || 1); }
 
   function renderWorkspace() {
@@ -2734,7 +2730,7 @@ if (t.time) meta.push("🕑 " + t.time);
     $("ed-prio").innerHTML = PRIORITIES.map(([v, n, c]) => opt(`data-prio="${v}"`, v === editing.priority, (c ? dot(c) : "") + n + (v === 5 ? ` <b>+${fmt(pending.points.high)}</b>` : ""))).join("");
 
     drawTags();
-    const pays = pending.points.base + (editing.priority === 5 ? pending.points.high : 0) + editing.tags.reduce((s, n) => s + (pending.points.tags[n] || 0), 0);
+    const pays = pending.points.base + (editing.priority === 5 ? pending.points.high : 0) + editing.tags.reduce((s, n) => s + (pending.points.tags[n] || 0), 0) + (pomosIn(editing.tags) - 1) * pending.points.pomo_extra;
     $("ed-pays").textContent = `+${fmt(taskPoints({ score: pays }))} pts`;
   }
 
@@ -2742,7 +2738,7 @@ if (t.time) meta.push("🕑 " + t.time);
   let tagMenu = { open: false, at: 0, items: [] };
   function drawTags() {
     const all = [...pending.tags, ...editing.created];
-    const pts = n => pending.points.tags[n] ? `<b>+${fmt(pending.points.tags[n])}</b>` : "";
+    const pts = n => tagValue(n) ? `<b>+${fmt(tagValue(n))}</b>` : "";
     $("ed-chips").innerHTML = editing.tags.map(n => {
       const t = all.find(x => x.name.toLowerCase() === n.toLowerCase()) || { label: n };
       return `<span class="ed-chip">${t.color ? dot(t.color) : ""}${escHtml(t.label)}${pts(n)}<button type="button" data-drop="${escHtml(n)}" aria-label="Remove ${escHtml(t.label)}">×</button></span>`;
