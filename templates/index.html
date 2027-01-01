@@ -619,6 +619,33 @@
     .tk-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.84rem; border: 1px solid var(--border); background: var(--surface);
       border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
 
+    /* Tags and the task editor */
+    .tag { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 0.72rem; color: var(--text); background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 99px; padding: 1px 8px; cursor: pointer; }
+    .tag:hover { border-color: var(--accent); }
+    .tag .tk-dot { width: 7px; height: 7px; }
+    .tk-row[data-task] { cursor: pointer; }
+    button.tk-name { display: block; width: 100%; background: none; border: none; padding: 0; text-align: left; font-family: inherit; color: inherit; cursor: pointer; }
+    .tk-meta { align-items: center; }
+    .ed-box { max-width: 480px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; text-align: left; }
+    .ed-box label, .ed-label { display: block; font-size: 0.76rem; font-weight: 600; color: var(--muted); margin: 14px 0 5px; }
+    .ed-box input, .ed-box select, .ed-box textarea { width: 100%; font: inherit; font-size: 0.92rem; color: var(--text); background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .ed-box :is(input, select, textarea):focus { outline: none; border-color: var(--accent); }
+    .ed-box #ed-title { font-size: 1.05rem; font-weight: 600; }
+    .ed-box textarea { resize: vertical; min-height: 64px; }
+    .ed-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ed-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ed-opt { font: inherit; font-size: 0.82rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 99px; padding: 6px 12px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; }
+    .ed-opt[aria-pressed="true"] { background: #e9e8f8; border-color: var(--accent); color: #3d37a8; font-weight: 600; }
+    .ed-opt b { color: var(--gold); font-size: 0.74rem; }
+    .ed-tags { max-height: 132px; overflow-y: auto; margin-top: 8px; }
+    .ed-foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+    .ed-foot .pays { flex: 1; font-size: 0.86rem; color: var(--muted); }
+    .ed-foot .pays b { color: var(--gold); font-size: 1.05rem; }
+    .ed-foot .btn { padding: 10px 16px; }
+
     .ready-box { margin-bottom: 14px; }
     .ready-box h3 { font-size: 0.8rem; font-weight: 700; margin-bottom: 8px; }
     .ready-box p { font-size: 0.82rem; color: var(--muted); }
@@ -744,6 +771,30 @@
 </div>
 
 <div id="error" class="error-msg" style="display:none"></div>
+
+<div id="edit-modal" class="modal-overlay" style="display:none" role="dialog" aria-modal="true" aria-label="Edit task">
+  <form class="modal-box ed-box" id="ed-form" onsubmit="saveTask(event)">
+    <input id="ed-title" maxlength="500" required aria-label="Title" autocomplete="off" />
+    <label for="ed-list">List</label>
+    <select id="ed-list"></select>
+    <div class="ed-pair">
+      <div><label for="ed-day">Date</label><input id="ed-day" type="date" oninput="drawEditor()" /></div>
+      <div><label for="ed-time">Time</label><input id="ed-time" type="time" /></div>
+    </div>
+    <div class="ed-opts" id="ed-quick" style="margin-top:8px"></div>
+    <div class="ed-label">Priority</div>
+    <div class="ed-opts" id="ed-prio"></div>
+    <label for="ed-find">Tags</label>
+    <input id="ed-find" maxlength="64" placeholder="Find or create a tag" autocomplete="off" oninput="drawEditor()" />
+    <div class="ed-opts ed-tags" id="ed-tags"></div>
+    <div id="ed-notes-wrap"><label for="ed-notes">Notes</label><textarea id="ed-notes" rows="3"></textarea></div>
+    <div class="ed-foot">
+      <span class="pays">Pays <b id="ed-pays"></b></span>
+      <button type="button" class="btn" onclick="closeEditor()">Cancel</button>
+      <button class="btn btn-primary" id="ed-save">Save</button>
+    </div>
+  </form>
+</div>
 
 <div id="reconnect-modal" class="modal-overlay" style="display:none">
   <div class="modal-box">
@@ -1049,6 +1100,17 @@
 
 <!-- ═══════════════ SETTINGS TAB ═══════════════ -->
 <div id="panel-settings" style="display:none">
+
+  <div class="section-title" style="margin-bottom:16px">TickTick popups for Windows</div>
+  <div class="card" id="popups-card" style="margin-bottom:24px">
+    <div class="cfg-row" style="gap:16px">
+      <div>
+        <div class="cfg-label">Celebrate tasks you complete in the TickTick app</div>
+        <div class="cfg-sub">The code signs the popups program in as you. Don't share it.</div>
+      </div>
+      <button class="btn btn-primary" onclick="copyPopupsCode()">Copy connection code</button>
+    </div>
+  </div>
 
   <div class="section-title" style="margin-bottom:16px">Scoring rules</div>
   <div class="card" style="margin-bottom:24px">
@@ -2195,7 +2257,7 @@
   }
 
   // ── Pending tasks ──────────────────────────────────────────────────────────
-  let pending = { tasks: [], lists: [], today: "", can_write: false }, pendingLoaded = false;
+  let pending = { tasks: [], lists: [], tags: [], points: null, today: "", can_write: false }, pendingLoaded = false;
   let currentList = localStorage.getItem("taskList") || "today";
   const SMART_LISTS = { today: ["☀️", "Today"], week: ["🗓️", "Next 7 days"], all: ["📥", "All tasks"] };
 
@@ -2207,7 +2269,7 @@
       if (data.error === "reconnect") { askReconnect(); throw new Error("TickTick needs to be reconnected"); }
       if (!res.ok) throw new Error(data.error || "Failed");
       pending = data; pendingLoaded = true;
-      if (!SMART_LISTS[currentList] && !data.lists.some(l => l.id === currentList)) currentList = "today";
+      if (!SMART_LISTS[currentList] && !data.lists.some(l => l.id === currentList) && !currentTag()) currentList = "today";
       document.getElementById("tk-note").style.display = data.can_write ? "none" : "";
       document.getElementById("tk-add").style.display = data.can_write ? "" : "none";
       renderWorkspace();
@@ -2230,8 +2292,14 @@
     if (list === "all") return t;
     if (list === "today") return t.filter(x => x.is_today || (x.due_date && x.due_date < pending.today));
     if (list === "week") { const end = addDays(pending.today, 6); return t.filter(x => x.is_today || (x.due_date && x.due_date <= end)); }
+    if (list.startsWith("tag:")) return t.filter(x => x.tags.some(n => n.toLowerCase() === list.slice(4)));
     return t.filter(x => x.project_id === list);
   }
+  const tagId = name => "tag:" + name.toLowerCase();
+  const findTag = name => pending.tags.find(t => t.name.toLowerCase() === name.toLowerCase());
+  function currentTag() { return currentList.startsWith("tag:") ? findTag(currentList.slice(4)) : null; }
+  function dot(color) { return `<span class="tk-dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(color || "") ? color : "#a5a3ab"}"></span>`; }
+  function openList(id) { currentList = id; localStorage.setItem("taskList", id); renderWorkspace(); }
   // What a task really pays today, mood multiplier included
   function taskPoints(t) { return t.score * ((lastScore && lastScore.active_multiplier) || 1); }
 
@@ -2246,15 +2314,25 @@
     document.getElementById("tk-lists").innerHTML =
       Object.entries(SMART_LISTS).map(([id, [e, n]]) => item(id, `<span>${e}</span>`, n)).join("") +
       `<div class="tk-sep">Lists</div>` +
-      pending.lists.map(l => item(l.id, `<span class="tk-dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(l.color) ? l.color : "#a5a3ab"}"></span>`, l.name)).join("");
+      pending.lists.map(l => item(l.id, dot(l.color), l.name)).join("") + tagList(item);
+  }
+
+  let showEmptyTags = false;
+  function tagList(item) {
+    if (!pending.tags.length) return "";
+    const used = pending.tags.filter(t => showEmptyTags || tagId(t.name) === currentList || tasksIn(tagId(t.name)).length);
+    const empty = pending.tags.length - pending.tags.filter(t => tasksIn(tagId(t.name)).length).length;
+    return `<div class="tk-sep">Tags</div>` + used.map(t => item(tagId(t.name), t.color ? dot(t.color) : `<span style="color:var(--muted)">#</span>`, t.label)).join("") +
+      (empty ? `<button class="tk-list" data-empty-tags><span class="nm" style="color:var(--muted)">${showEmptyTags ? "Hide" : "Show"} ${empty} without tasks</span></button>` : "");
   }
 
   function renderPending() {
     const list = document.getElementById("pending-list"), tasks = tasksIn(currentList), today = pending.today;
-    const name = SMART_LISTS[currentList] ? SMART_LISTS[currentList][1] : (pending.lists.find(l => l.id === currentList) || {}).name || "Tasks";
+    const tag = currentTag();
+    const name = tag ? tag.label : SMART_LISTS[currentList] ? SMART_LISTS[currentList][1] : (pending.lists.find(l => l.id === currentList) || {}).name || "Tasks";
     document.getElementById("tk-title").textContent = name;
     document.getElementById("tk-add-input").placeholder =
-      currentList === "today" ? "Add a task for today" : SMART_LISTS[currentList] ? "Add a task to your Inbox" : `Add a task to ${name}`;
+      currentList === "today" ? "Add a task for today" : tag ? `Add a task tagged ${name}` : SMART_LISTS[currentList] ? "Add a task to your Inbox" : `Add a task to ${name}`;
 
     const sum = k => Math.round(tasks.reduce((s, t) => s + (t[k] || 0), 0) * 10) / 10;
     const lo = sum("hours_min"), hi = sum("hours_max");
@@ -2284,13 +2362,13 @@
 
   function taskRow(t) {
     const meta = [];
-    if (!SMART_LISTS[currentList]) { /* the list name is already the title */ } else meta.push(escHtml(t.project));
-    if (t.is_calendar || (!t.all_day && t.is_today && t.startDate)) meta.push("🕑 " + new Date((t.startDate || t.dueDate).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    if (SMART_LISTS[currentList] || currentTag()) meta.push(escHtml(t.project));   // otherwise it's already the title
+if (t.time) meta.push("🕑 " + t.time);
     if (!t.is_today && t.due_date) meta.push(`<span class="${t.due_date < pending.today ? "late" : ""}">${new Date(t.due_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>`);
-    if (t.tags.length) meta.push(t.tags.map(escHtml).join(" "));
+    t.tags.forEach(n => { const g = findTag(n) || { label: n }; meta.push(`<button class="tag" data-tag="${escHtml(n)}" title="Show this tag">${g.color ? dot(g.color) : ""}${escHtml(g.label)}</button>`); });
     return `<div class="tk-row" data-task="${escHtml(t.id)}">
       <button class="tk-check p${Number(t.priority) || 0}" ${pending.can_write ? "" : "disabled"} aria-label="Complete ${escHtml(t.title)}" title="Complete">✓</button>
-      <div class="tk-main-col"><div class="tk-name">${escHtml(t.title)}</div><div class="tk-meta">${meta.map(m => `<span>${m}</span>`).join("")}</div></div>
+      <div class="tk-main-col"><button class="tk-name" title="Edit">${escHtml(t.title)}</button><div class="tk-meta">${meta.map(m => `<span>${m}</span>`).join("")}</div></div>
       <div class="tk-pts" title="Points for finishing this">+${fmt(taskPoints(t))}</div>
     </div>`;
   }
@@ -2327,9 +2405,9 @@
   }
 
   // ── Completing and adding tasks ────────────────────────────────────────────
-  async function postJson(url, body) {
+  async function postJson(url, body, method = "POST") {
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
       if (data.error === "reconnect" || data.error === "not_authenticated") askReconnect();
       return res.ok;
@@ -2359,19 +2437,106 @@
     const input = document.getElementById("tk-add-input"), title = input.value.trim();
     if (!title) return;
     input.value = "";
-    const ok = await postJson("/api/tasks", { title, project_id: SMART_LISTS[currentList] ? "inbox" : currentList, today: currentList === "today" });
+    const ok = await postJson("/api/tasks", {
+      title, project_id: SMART_LISTS[currentList] || currentTag() ? "inbox" : currentList,
+      today: currentList === "today", tags: currentTag() ? [currentTag().name] : [] });
     if (!ok) { input.value = title; showToast("Couldn't add the task. Try again."); return; }
     await loadPending(); input.focus();
   }
 
+  // ── Task editor ────────────────────────────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const PRIORITIES = [[5, "High", "#c0392b"], [3, "Medium", "#c78a1e"], [1, "Low", "#4a77d4"], [0, "None", ""]];
+  let editing = null;   // { task, priority, tags, created }
+
+  function openEditor(id) {
+    const t = pending.tasks.find(x => x.id === id);
+    if (!t) return;
+    if (!pending.can_write) { askReconnect(); return; }
+    editing = { task: t, priority: t.priority || 0, tags: [...t.tags], created: [] };
+    $("ed-title").value = t.title; $("ed-day").value = t.due_date; $("ed-time").value = t.time;
+    $("ed-notes").value = t.content; $("ed-find").value = "";
+    $("ed-notes-wrap").style.display = t.has_notes ? "" : "none";
+    $("ed-list").innerHTML = pending.lists.map(l => `<option value="${escHtml(l.id)}" ${l.id === t.project_id ? "selected" : ""}>${escHtml(l.name)}</option>`).join("");
+    drawEditor();
+    $("edit-modal").style.display = "flex";
+    if (DESK.matches) $("ed-title").focus();
+  }
+  function closeEditor() { $("edit-modal").style.display = "none"; editing = null; }
+  const hasTag = name => editing.tags.some(n => n.toLowerCase() === name.toLowerCase());
+
+  function drawEditor() {
+    if (!editing) return;
+    const opt = (attr, on, html) => `<button type="button" class="ed-opt" ${attr} aria-pressed="${on}">${html}</button>`;
+    const day = $("ed-day").value, quick = [["Today", pending.today], ["Tomorrow", addDays(pending.today, 1)], ["In a week", addDays(pending.today, 7)], ["No date", ""]];
+    $("ed-time").disabled = !day; if (!day) $("ed-time").value = "";
+    $("ed-quick").innerHTML = quick.map(([n, d]) => opt(`data-day="${d}"`, d === day, n)).join("");
+    $("ed-prio").innerHTML = PRIORITIES.map(([v, n, c]) => opt(`data-prio="${v}"`, v === editing.priority, (c ? dot(c) : "") + n + (v === 5 ? ` <b>+${fmt(pending.points.high)}</b>` : ""))).join("");
+
+    const find = $("ed-find").value.trim().replace(/^#/, ""), low = find.toLowerCase();
+    const all = [...pending.tags, ...editing.created];
+    const shown = all.filter(t => !low || t.label.toLowerCase().includes(low)).sort((a, b) => hasTag(b.name) - hasTag(a.name));
+    $("ed-tags").innerHTML = shown.map(t => opt(`data-name="${escHtml(t.name)}"`, hasTag(t.name),
+        (t.color ? dot(t.color) : "") + escHtml(t.label) + (pending.points.tags[t.name] ? ` <b>+${fmt(pending.points.tags[t.name])}</b>` : ""))).join("") +
+      (find && !all.some(t => t.name.toLowerCase() === low) ? opt("data-create", false, `＋ Create “${escHtml(find)}”`) : "");
+
+    const pays = pending.points.base + (editing.priority === 5 ? pending.points.high : 0) + editing.tags.reduce((s, n) => s + (pending.points.tags[n] || 0), 0);
+    $("ed-pays").textContent = `+${fmt(taskPoints({ score: pays }))} pts`;
+  }
+
+  $("ed-form").addEventListener("click", e => {
+    const b = e.target.closest(".ed-opt"); if (!b) return;
+    if (b.dataset.day !== undefined) $("ed-day").value = b.dataset.day;
+    else if (b.dataset.prio) editing.priority = Number(b.dataset.prio);
+    else if (b.dataset.name) {
+      const n = b.dataset.name;
+      editing.tags = hasTag(n) ? editing.tags.filter(x => x.toLowerCase() !== n.toLowerCase()) : [...editing.tags, n];
+    } else createTag();
+    drawEditor();
+  });
+  function createTag() {
+    const label = $("ed-find").value.trim().replace(/^#/, ""); if (!label) return;
+    const known = [...pending.tags, ...editing.created].find(t => t.name.toLowerCase() === label.toLowerCase());
+    const tag = known || { name: label.toLowerCase(), label, color: "" };   // TickTick stores tag names in lower case
+    if (!known) editing.created.push(tag);
+    if (!hasTag(tag.name)) editing.tags.push(tag.name);
+    $("ed-find").value = "";
+  }
+  $("ed-find").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); createTag(); drawEditor(); } });
+  $("edit-modal").addEventListener("mousedown", e => { if (e.target === e.currentTarget) closeEditor(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && editing) closeEditor(); });
+
+  async function saveTask(ev) {
+    ev.preventDefault();
+    const t = editing.task, body = {}, title = $("ed-title").value.trim();
+    if (!title) return;
+    if (title !== t.title) body.title = title;
+    if (t.has_notes && $("ed-notes").value !== t.content) body.content = $("ed-notes").value;
+    if (editing.priority !== (t.priority || 0)) body.priority = editing.priority;
+    if ([...editing.tags].sort().join("\n") !== [...t.tags].sort().join("\n")) body.tags = editing.tags;
+    if ($("ed-day").value !== t.due_date || $("ed-time").value !== t.time) { body.day = $("ed-day").value; body.time = $("ed-time").value; }
+    if ($("ed-list").value !== t.project_id) body.move_to = $("ed-list").value;
+    if (!Object.keys(body).length) { closeEditor(); return; }
+    body.project_id = t.project_id;
+    body.new_tags = editing.created.filter(c => hasTag(c.name)).map(c => c.label);
+    const btn = $("ed-save"); btn.disabled = true; btn.textContent = "Saving…";
+    const ok = await postJson(`/api/tasks/${encodeURIComponent(t.id)}`, body, "PATCH");
+    btn.disabled = false; btn.textContent = "Save";
+    if (!ok) { showToast("Couldn't save everything in TickTick. Try again."); loadPending(); return; }
+    closeEditor(); showToast("Task updated"); loadPending();
+  }
+
   document.getElementById("tk-lists").addEventListener("click", e => {
-    const b = e.target.closest("[data-list]"); if (!b) return;
-    currentList = b.dataset.list; localStorage.setItem("taskList", currentList); renderWorkspace();
+    if (e.target.closest("[data-empty-tags]")) { showEmptyTags = !showEmptyTags; renderLists(); return; }
+    const b = e.target.closest("[data-list]"); if (b) openList(b.dataset.list);
   });
   const pendingList = document.getElementById("pending-list");
   pendingList.addEventListener("click", e => {
-    const row = e.target.closest(".tk-check") && e.target.closest("[data-task]");
-    if (row) completeTask(row.dataset.task, row);
+    const row = e.target.closest("[data-task]"), tag = e.target.closest("[data-tag]");
+    if (!row) return;
+    if (tag) openList(tagId(tag.dataset.tag));
+    else if (e.target.closest(".tk-check")) { if (pending.can_write) completeTask(row.dataset.task, row); }
+    else if (!row.classList.contains("done")) openEditor(row.dataset.task);
   });
   // Point at a task to see how far it moves you towards the reward
   pendingList.addEventListener("mouseover", e => {
@@ -2965,6 +3130,14 @@
     localStorage.setItem("fxVibe",  document.getElementById("fx-vibe").checked  ? "on" : "off");
     localStorage.setItem("fxVol",   (parseInt(document.getElementById("fx-vol").value, 10) || 0) / 100);
   }
+  async function copyPopupsCode() {
+    try {
+      const res = await fetch("/api/companion/code", { method: "POST" });
+      if (!res.ok) throw new Error();
+      await navigator.clipboard.writeText((await res.json()).code);
+      showToast("Code copied. The popups program will pick it up");
+    } catch (e) { showToast("Couldn't copy the code. Try again"); }
+  }
   function testFx() { saveFxSettings(); fx("reward"); }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -2980,6 +3153,7 @@
   function fitDesktop() { if (DESK.matches && document.getElementById("tab-today").classList.contains("active")) switchTab("tasks"); }
   DESK.addEventListener("change", fitDesktop);
   fitDesktop();
+  if (new URLSearchParams(location.search).has("popups")) { history.replaceState(null, "", "/"); switchTab("settings"); }
   loadRewards().then(() => loadScore());
   loadPunishments();
   loadSFStatus();

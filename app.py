@@ -331,6 +331,14 @@ def task_score(task, scoring=None):
     return round(score, 1), breakdown
 
 
+def points_guide(scoring: dict) -> dict:
+    """What task_score adds for each thing, so the editor can show it live."""
+    get = lambda k: scoring.get(k, DEFAULT_SCORING[k])
+    return {"base": get("base_task"), "high": get("priority_high"), "tags": {
+        FROG_TAG: get("tag_frog"), POMODORO_TAG_2: get("tag_pomo2"), POMODORO_TAG_4: get("tag_pomo4"),
+        POMODORO_TAG_6: get("tag_pomo6"), POMODORO_TAG_8: get("tag_pomo8")}}
+
+
 def habit_completion_percent(habit):
     """Return TickTick's habit completion percentage when the API exposes it."""
     for key in ("completionRate", "completionPercentage", "accomplishment", "progress"):
@@ -942,6 +950,40 @@ def local_date(stamp: str) -> str:
             return stamp[:10]
 
 
+def parse_stamp(stamp: str) -> datetime:
+    """TickTick timestamp as wall-clock time in the app's time zone."""
+    fmt = "%Y-%m-%dT%H:%M:%S.%f%z" if "." in stamp else "%Y-%m-%dT%H:%M:%S%z"
+    return datetime.strptime(stamp.replace("Z", "+0000"), fmt).astimezone(_CET).replace(tzinfo=None)
+
+
+def to_stamp(wall: datetime) -> str:
+    return wall.replace(tzinfo=_CET).strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def local_time(stamp: str) -> str:
+    try:
+        return parse_stamp(stamp).strftime("%H:%M")
+    except ValueError:
+        return ""
+
+
+def reschedule(task: dict, day: str, time_: str) -> dict:
+    """Date fields that put a task on a day, all day or at a time. A block keeps
+    its length. Raises ValueError for an invalid day or time."""
+    if not day:
+        return {"startDate": None, "dueDate": None}
+    target = datetime.strptime(f"{day} {time_ or '00:00'}", "%Y-%m-%d %H:%M")
+    start, due = task.get("startDate") or task.get("dueDate"), task.get("dueDate") or task.get("startDate")
+    length = timedelta()
+    if start:
+        s, d = parse_stamp(start), parse_stamp(due)
+        if bool(task.get("isAllDay", True)) == (not time_) and d > s:
+            length = d - s
+            # The day shown for a task is the one it is due on
+            target -= timedelta(days=(d.date() - s.date()).days)
+    return {"startDate": to_stamp(target), "dueDate": to_stamp(target + length), "isAllDay": not time_}
+
+
 def get_basic_auth():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
     return f"Basic {creds}"
@@ -1052,6 +1094,9 @@ def pending_entry(task: dict, project: dict, scoring: dict) -> dict:
         "dueDate": due,
         "startDate": start,
         "due_date": due_date,
+        "time": "" if task.get("isAllDay", True) or not (start or due) else local_time(start or due),
+        "content": task.get("content") or "",
+        "has_notes": task.get("kind") != "CHECKLIST",
         "all_day": bool(task.get("isAllDay", True)),
         "is_today": due_date == today or is_calendar,
         "is_calendar": is_calendar,
@@ -1061,13 +1106,13 @@ def pending_entry(task: dict, project: dict, scoring: dict) -> dict:
 
 
 def fetch_pending_tasks(headers, scoring=None):
-    """Return (active tasks with estimated scores, their lists, error)."""
+    """Return (active tasks with estimated scores, their lists, tags, error)."""
     if session.get("demo"):
-        groups = demo_pending_groups()
+        groups, tags = demo_pending_groups(), DEMO_TAGS
     else:
         resp = requests.get(f"{BASE_URL}/project", headers=headers)
         if not resp.ok:
-            return None, None, f"projects failed {resp.status_code}"
+            return None, None, None, f"projects failed {resp.status_code}"
         data = resp.json()
         projects = [p for p in data if not p.get("closed") and p.get("kind") != "NOTE"] \
             if isinstance(data, list) else []
@@ -1081,13 +1126,28 @@ def fetch_pending_tasks(headers, scoring=None):
             return project, (d.get("tasks") or []) if isinstance(d, dict) else None
 
         with ThreadPoolExecutor(max_workers=8) as pool:
+            tag_request = pool.submit(requests.get, f"{BASE_URL}/tag", headers=headers)
             groups = [(p, t) for p, t in pool.map(load, projects) if t is not None]
+        r = tag_request.result()
+        tags = r.json() if r.ok else []
 
     results = [pending_entry(t, p, scoring) for p, tasks in groups for t in tasks
                if t.get("status", 0) == 0]
     results.sort(key=lambda t: t["score"], reverse=True)
     lists = [{"id": p["id"], "name": p.get("name", ""), "color": p.get("color") or ""} for p, _ in groups]
-    return results, lists, None
+    return results, lists, merge_tags(tags, results), None
+
+
+def merge_tags(tags, tasks: list) -> list:
+    """The account's tags in TickTick's order, plus any only seen on tasks."""
+    out = {}
+    for t in sorted((t for t in tags if isinstance(t, dict) and t.get("name")), key=lambda t: t.get("sortOrder") or 0) \
+            if isinstance(tags, list) else []:
+        out[t["name"].lower()] = {"name": t["name"], "label": t.get("label") or t["name"], "color": t.get("color") or ""}
+    for task in tasks:
+        for name in task["tags"]:
+            out.setdefault(name.lower(), {"name": name, "label": name, "color": ""})
+    return list(out.values())
 
 
 # ---------------------------------------------------------------------------
@@ -1113,10 +1173,12 @@ DEMO_PROJECTS = [
     {"id": "demo-creative", "name": "Creative", "color": "#b565c9"},
     {"id": "demo-health", "name": "Health", "color": "#3fa66b"},
 ]
+DEMO_TAGS = [{"name": "🐸", "label": "🐸", "color": "#3fa66b"}, {"name": "2⏱️", "label": "2⏱️"}, {"name": "4⏱️", "label": "4⏱️"},
+             {"name": "calls", "label": "Calls", "color": "#4a90d9"}, {"name": "someday", "label": "Someday"}]
 # "day" is the due day relative to today (None = no date)
 DEMO_PENDING = [
     {"id": "demo-p1", "title": "Review the Peru creative pack", "project": "demo-unicef", "priority": 5, "tags": ["🐸", "4⏱️"], "day": 0},
-    {"id": "demo-p2", "title": "Call the bank", "project": "demo-personal", "priority": 3, "tags": [], "day": -1},
+    {"id": "demo-p2", "title": "Call the bank", "project": "demo-personal", "priority": 3, "tags": ["calls"], "day": -1},
     {"id": "demo-p3", "title": "Global Shapers meeting notes", "project": "inbox", "priority": 1, "tags": ["2⏱️"], "day": 0},
     {"id": "demo-p6", "title": "Buy oat milk and fruit", "project": "demo-personal", "priority": 0, "tags": [], "day": 0},
     {"id": "demo-p4", "title": "Paint study: portrait eyes", "project": "demo-creative", "priority": 0, "tags": ["2⏱️"], "day": 1},
@@ -1128,6 +1190,7 @@ DEMO_PENDING = [
 def demo_pending_groups() -> list:
     done = {t["id"] for t in _demo_extra()}
     added = kv_get("demo_added")
+    edits = kv_get("demo_edits") or {}
     groups = {p["id"]: (p, []) for p in DEMO_PROJECTS}
     for t in DEMO_PENDING + (added if isinstance(added, list) else []):
         if t["id"] in done:
@@ -1136,7 +1199,8 @@ def demo_pending_groups() -> list:
         if t["day"] is not None:
             d = date.fromisoformat(game_today()) + timedelta(days=t["day"])
             due = datetime(d.year, d.month, d.day, tzinfo=_CET).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
-        groups[t["project"]][1].append({**t, "dueDate": due, "startDate": due, "isAllDay": True})
+        t = {**t, "dueDate": due, "startDate": due, "isAllDay": True, **edits.get(t["id"], {})}
+        groups[t["project"]][1].append(t)
     return list(groups.values())
 
 
@@ -1269,6 +1333,7 @@ def demo_reset():
         return jsonify({"error": "demo_only"}), 403
     kv_set(f"demo_extra:{game_today()}", [])
     kv_set("demo_added", [])
+    kv_set("demo_edits", {})
     kv_set(f"state:{game_today()}", {"date": game_today(), "tasks": [], "habits": [], "focuses": [], "forfeits": []})
     seed_demo_wallet()
     return jsonify({"ok": True})
@@ -1571,7 +1636,7 @@ def get_pending():
     if "access_token" not in session:
         return jsonify({"error": "not_authenticated"}), 401
     wallet = load_wallet()
-    tasks, lists, err = fetch_pending_tasks(auth_headers(), wallet.get("scoring", DEFAULT_SCORING))
+    tasks, lists, tags, err = fetch_pending_tasks(auth_headers(), wallet.get("scoring", DEFAULT_SCORING))
     if err:
         if token_rejected([err]):
             return jsonify({"error": "reconnect"}), 401
@@ -1585,6 +1650,8 @@ def get_pending():
     return jsonify({
         "tasks": tasks,
         "lists": lists,
+        "tags": tags,
+        "points": points_guide(wallet.get("scoring", DEFAULT_SCORING)),
         "today": game_today(),
         "can_write": can_write(),
         "count": len(tasks),
@@ -1595,6 +1662,32 @@ def get_pending():
     })
 
 
+# ── Windows popups (companion/popups.pyw) ───────────────────────────────────
+@app.route("/api/companion/code", methods=["POST"])
+def companion_code():
+    """This browser's own session, to paste into the popups program. It gives the
+    same access as being signed in here, so it is only made on request."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    cookie = app.session_interface.get_signing_serializer(app).dumps(dict(session))
+    resp = jsonify({"code": f"TRPOPUP1.{cookie}"})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/companion/pulse")
+def companion_pulse():
+    """Cheap, read-only check for newly completed tasks: one TickTick request."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    tasks, err = fetch_completed_tasks(auth_headers())
+    if err:
+        if token_rejected([err]):
+            return jsonify({"error": "reconnect"}), 401
+        return jsonify({"error": "ticktick_unavailable"}), 502
+    return jsonify({"date": game_today(), "ids": [t["id"] for t in tasks if t.get("id")]})
+
+
 def can_write() -> bool:
     """Connections made before tasks:write was requested can only read."""
     return bool(session.get("demo") or session.get("can_write"))
@@ -1603,12 +1696,13 @@ def can_write() -> bool:
 _TICKTICK_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
-def ticktick_write(path: str, payload=None):
-    """POST to TickTick. Returns (response, None) or (None, error response)."""
+def ticktick_write(path: str, payload=None, method="POST"):
+    """Write to TickTick. Returns (response, None) or (None, error response)."""
     if not can_write():
         return None, (jsonify({"error": "reconnect"}), 403)
     try:
-        resp = requests.post(f"{BASE_URL}{path}", headers=auth_headers(), json=payload, timeout=15)
+        send = requests.patch if method == "PATCH" else requests.post
+        resp = send(f"{BASE_URL}{path}", headers=auth_headers(), json=payload, timeout=15)
     except requests.RequestException:
         return None, (jsonify({"error": "ticktick_unreachable"}), 502)
     if resp.status_code in (401, 403):
@@ -1638,6 +1732,103 @@ def complete_task():
     return err or jsonify({"ok": True})
 
 
+def clean_tags(tags):
+    """Trimmed, without repeats; None when the value is not a list of tag names."""
+    if not isinstance(tags, list) or len(tags) > 50 or not all(isinstance(t, str) for t in tags):
+        return None
+    out = {}
+    for t in (t.strip() for t in tags):
+        if not t or len(t) > 64:
+            return None
+        out.setdefault(t.lower(), t)
+    return list(out.values())
+
+
+@app.route("/api/tasks/<task_id>", methods=["PATCH"])
+def edit_task(task_id):
+    """Change only the fields that were sent, so reminders, repeats and subtasks
+    set in TickTick stay as they are."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    pid, dest = str(data.get("project_id") or ""), str(data.get("move_to") or "")
+    bad = (jsonify({"error": "invalid_task"}), 400)
+    if not all(_TICKTICK_ID.fullmatch(i) for i in (task_id, pid, dest or pid)):
+        return bad
+    fields = {}
+    if "title" in data:
+        fields["title"] = str(data["title"] or "").strip()[:500]
+        if not fields["title"]:
+            return bad
+    if "content" in data:
+        fields["content"] = str(data["content"] or "")[:20000]
+    if "priority" in data:
+        if data["priority"] not in (0, 1, 3, 5):
+            return bad
+        fields["priority"] = data["priority"]
+    if "tags" in data:
+        fields["tags"] = clean_tags(data["tags"])
+        if fields["tags"] is None:
+            return bad
+    new_tags = clean_tags(data.get("new_tags") or [])
+    if new_tags is None:
+        return bad
+    if not can_write():
+        return jsonify({"error": "reconnect"}), 403
+
+    demo = session.get("demo")
+    if "day" in data:
+        if demo:
+            current = next((t for _, ts in demo_pending_groups() for t in ts if t["id"] == task_id), None)
+        else:
+            try:
+                r = requests.get(f"{BASE_URL}/project/{pid}/task/{task_id}", headers=auth_headers(), timeout=15)
+            except requests.RequestException:
+                return jsonify({"error": "ticktick_unreachable"}), 502
+            if r.status_code == 401:
+                return jsonify({"error": "reconnect"}), 403
+            current = r.json() if r.ok else None
+        if not current:
+            return jsonify({"error": "task_not_found"}), 404
+        try:
+            fields.update(reschedule(current, str(data["day"] or ""), str(data.get("time") or "")))
+        except ValueError:
+            return bad
+
+    if demo:
+        edits = kv_get("demo_edits") or {}
+        if dest:
+            if dest not in {p["id"] for p in DEMO_PROJECTS}:
+                return bad
+            fields["project"] = dest
+        edits[task_id] = {**edits.get(task_id, {}), **fields}
+        kv_set("demo_edits", edits)
+        return jsonify({"ok": True})
+
+    for tag in new_tags:
+        _, err = ticktick_write("/tag", {"name": tag.lower(), "label": tag})
+        if err:
+            return err
+    # Emptying tags or notes is only documented for PATCH, with null
+    cleared = {k: None for k in ("tags", "content") if k in fields and not fields[k]}
+    changed = {k: v for k, v in fields.items() if k not in cleared}
+    if changed.get("startDate"):
+        changed["timeZone"] = current.get("timeZone") or _CET.key
+    if changed:
+        _, err = ticktick_write(f"/task/{task_id}", {"id": task_id, "projectId": pid, **changed})
+        if err:
+            return err
+    if cleared:
+        _, err = ticktick_write(f"/task/{task_id}", {"projectId": pid, **cleared}, "PATCH")
+        if err:
+            return err
+    if dest and dest != pid:
+        _, err = ticktick_write("/task/move", [{"fromProjectId": pid, "toProjectId": dest, "taskId": task_id}])
+        if err:
+            return err
+    return jsonify({"ok": True})
+
+
 @app.route("/api/tasks", methods=["POST"])
 def create_task():
     if "access_token" not in session:
@@ -1645,15 +1836,18 @@ def create_task():
     data = request.get_json(silent=True) or {}
     title = str(data.get("title") or "").strip()[:500]
     pid = str(data.get("project_id") or "inbox")
-    if not title or not _TICKTICK_ID.fullmatch(pid):
+    tags = clean_tags(data.get("tags") or [])
+    if not title or not _TICKTICK_ID.fullmatch(pid) or tags is None:
         return jsonify({"error": "invalid_task"}), 400
     if session.get("demo"):
         added = kv_get("demo_added")
         kv_set("demo_added", (added if isinstance(added, list) else []) + [
             {"id": f"demo-n{uuid.uuid4().hex[:8]}", "title": title, "project": pid, "priority": 0,
-             "tags": [], "day": 0 if data.get("today") else None}])
+             "tags": tags, "day": 0 if data.get("today") else None}])
         return jsonify({"ok": True})
     payload = {"title": title, "projectId": pid}
+    if tags:
+        payload["tags"] = tags
     if data.get("today"):
         d = date.fromisoformat(game_today())
         stamp = datetime(d.year, d.month, d.day, tzinfo=_CET).strftime("%Y-%m-%dT%H:%M:%S%z")
