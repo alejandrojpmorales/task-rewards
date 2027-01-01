@@ -306,19 +306,6 @@
     .mood-btn.selected .mood-emoji { filter: drop-shadow(0 0 6px rgba(124,106,247,0.6)); }
 
     /* History tab */
-    .history-day {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px 16px; margin-bottom: 8px;
-      display: flex; align-items: center; gap: 12px;
-    }
-    .history-day .hdate { font-size: 0.78rem; color: var(--muted); width: 80px; flex-shrink: 0; }
-    .history-day .hbar-wrap { flex: 1; }
-    .history-day .hbar-track { background: var(--surface2); border-radius: 99px; height: 6px; }
-    .history-day .hbar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.4s; }
-    .history-day .hscore { font-size: 0.9rem; font-weight: 700; color: var(--accent); width: 36px; text-align: right; flex-shrink: 0; }
-    .history-day.today-row { border-color: rgba(124,106,247,0.4); }
-    .history-day.zero-row { opacity: 0.4; }
-
     .txn-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .txn-item:last-child { border-bottom: none; }
     .txn-desc { font-size: 0.82rem; flex: 1; }
@@ -525,7 +512,7 @@
       --gold: #8f5a0c; --green: #276f4b; --red: #c0392b; --orange: #a5530a;
     }
     body { background: var(--bg); color: var(--text); }
-    .card, .hero-card, .panel-card, .shop-item, .task-item, .reward-item, .history-day, .mood-card, .sf-settings-card {
+    .card, .hero-card, .panel-card, .shop-item, .task-item, .reward-item, .mood-card, .sf-settings-card {
       box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
     .coach-card, .wallet-card, .wallet-mini, .savings-card, .sf-card, .mood-line.unset,
     .streak-card.done, .streak-card.frozen, .goal-card.hit, .ww-card {
@@ -533,7 +520,7 @@
     .coach-msg { color: var(--muted); }
     .coach-avatar, .streak-card.done .flame { animation: none; }
     .level-badge { background: var(--accent); box-shadow: none; }
-    .xp-fill, .progress-fill.goal, .history-day .hbar-fill, .quest-bar div { background: var(--accent); }
+    .xp-fill, .progress-fill.goal, .quest-bar div { background: var(--accent); }
     .progress-fill.reward, .shop-mini div { background: var(--gold); }
     .quest.done .quest-bar div { background: var(--green); }
     .card-value.earned { background: none; -webkit-text-fill-color: var(--accent); color: var(--accent); }
@@ -558,7 +545,7 @@
     .ww-sub, .ww-detail { color: #47454d; }
     .ww-stat-val { color: var(--text); }
     .ww-stat-val.up { color: var(--green); } .ww-stat-val.down { color: var(--red); }
-    .reward-item.insufficient { opacity: 0.72; } .history-day.zero-row { opacity: 0.7; }
+    .reward-item.insufficient { opacity: 0.72; }
     .urge-sub { color: rgba(255,255,255,0.8); } .breathe-cycle, .urge-cancel { color: rgba(255,255,255,0.72); }
     .sf-password-display { background: var(--surface2); }
     /* ── Tasks workspace (phone and desktop) ─────────────────────── */
@@ -689,6 +676,29 @@
     #tab-settings.unsaved-dot .ti { position: relative; }
     #tab-settings.unsaved-dot .ti::after { content: ""; position: absolute; top: -2px; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 
+    .link-btn { background: none; border: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--accent); cursor: pointer; padding: 4px 0; white-space: nowrap; }
+    .cfg-group { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; break-inside: avoid; }
+    .cfg-group > summary { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; cursor: pointer; list-style: none; border-radius: 14px; }
+    .cfg-group > summary::-webkit-details-marker { display: none; }
+    .cfg-group > summary::after { content: "›"; margin-left: auto; font-size: 1.3rem; color: var(--muted); transition: transform .15s; }
+    .cfg-group[open] > summary::after { transform: rotate(90deg); }
+    .cfg-group > summary:hover { background: var(--surface2); }
+    .cfg-group .ic { font-size: 1.2rem; }
+    .cfg-group b { display: block; font-size: 0.92rem; font-weight: 600; }
+    .cfg-group small { font-size: 0.78rem; color: var(--muted); }
+    #panel-settings .cfg-group > :is(.card, .sf-settings-card) { background: none; border: none; box-shadow: none; margin: 0 !important; padding: 8px 16px 18px; text-align: left; }
+    .cfg-group .cfg-row { gap: 16px; }
+
+    .days { --plot: 120px; position: relative; display: flex; gap: 2px; padding-top: 18px; }
+    .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; background: none; border: none; border-radius: 6px; padding: 0 0 4px; font: inherit; color: var(--muted); cursor: pointer; }
+    .day .plot { width: 100%; height: var(--plot); display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border); margin-bottom: 5px; }
+    .day i { position: relative; width: min(70%, 22px); min-height: 3px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .55; }
+    .day.sel i, .day:hover i { opacity: 1; }
+    .day em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.72rem; font-weight: 700; color: var(--text); padding-bottom: 2px; }
+    .day .wk { font-size: 0.7rem; } .day .dn { font-size: 0.72rem; }
+    .day.sel .wk, .day.sel .dn { color: var(--text); font-weight: 700; }
+    .days-goal { position: absolute; left: 0; right: 0; top: calc(18px + var(--plot) * (1 - var(--h))); border-top: 1px dashed var(--muted); pointer-events: none; z-index: 1; }
+
     /* ── Phone and tablet: menu at the bottom, finger-sized targets ── */
     @media (max-width: 1099.98px) {
       body { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
@@ -709,6 +719,15 @@
       .tk-meta .tag::after { content: ""; position: absolute; inset: -5px -3px -12px; }
       .shop-pin { min-width: 40px; min-height: 44px; }
       #panel-rewards summary { padding: 12px 0; }
+      .link-btn { min-height: 40px; }
+
+      /* Today: points and what to do next come before the stats */
+      #panel-today { display: flex; flex-direction: column; }
+      #panel-today > * { flex-shrink: 0; order: 1; }
+      #panel-today > .hero-stats, #panel-today > .ready-box { order: 2; }
+      #panel-today > .today-grid { order: 3; }
+      #next-tasks .tk-row { padding-left: 2px; padding-right: 2px; }
+      #next-tasks .tk-row:last-child { border-bottom: none; }
     }
 
     /* ── Desktop app: nav · lists · tasks · rewards ──────────────── */
@@ -757,7 +776,30 @@
       #panel-today .coach-card { padding: 14px 16px; }
       #panel-today .coach-msg { font-size: 0.86rem; }
       #panel-today .wallet-mini b { font-size: 2rem; line-height: 1; vertical-align: -2px; }
-      #panel-today #saving-mini, #done-card { display: none; }
+      #panel-today #saving-mini, #done-card, #panel-today #next-tasks { display: none !important; }
+      #panel-rewards .wallet-top .dup { display: none; }   /* the balance is always in the right column */
+      #panel-rewards #bonus-line { margin-top: 0 !important; }
+
+      /* Tight enough to keep the quests in view */
+      #panel-today { padding-top: 14px; }
+      #panel-today > *, #panel-today .mood-line { margin-bottom: 10px; }
+      #panel-today .coach-card { padding: 10px 14px; gap: 10px; }
+      #panel-today .coach-avatar { font-size: 1.6rem; }
+      #panel-today .coach-date { display: none; }
+      #panel-today .coach-msg { font-size: 0.82rem; line-height: 1.4; }
+      #panel-today .hero-card { padding: 11px 13px; }
+      #panel-today .ring-wrap { zoom: .76; }
+      #panel-today .flame { font-size: 1.3rem; } #panel-today .hero-num { font-size: 1.4rem; }
+      #panel-today .level-badge { width: 34px; height: 34px; border-radius: 10px; font-size: 1rem; }
+      #panel-today .level-title { font-size: 0.9rem; }
+      #panel-today .hero-label { font-size: 0.7rem; letter-spacing: 0; text-transform: none; }
+      #freeze-line, #xp-next { display: none; }   /* shown when you point at the card */
+      #panel-today .level-card { justify-content: space-between; }
+      #panel-today .mood-line { padding: 8px 14px; }
+      #panel-today .today-grid > section { display: flex; flex-direction: column; }
+      #panel-today .mood-line { order: 2; margin-top: 10px; }   /* quests before the mood check-in */
+      #panel-today .wallet-mini { flex-wrap: nowrap; white-space: nowrap; font-size: 0.82rem; gap: 6px; }
+      #panel-today .wallet-mini-go { font-size: 0.8rem; }
     }
     @media (min-width: 1700px) {
       .app.signed-in { grid-template-columns: 76px minmax(0, 1fr) 420px; }
@@ -1014,6 +1056,10 @@
   <span class="wallet-mini-go">🛍️ Rewards →</span>
 </button>
 <div class="ready-box" id="ready-box"></div>
+<div class="panel-card" id="next-tasks" style="display:none">
+  <div class="panel-title"><h3>📋 Worth the most today</h3><button class="link-btn" onclick="openList('today'); switchTab('tasks')">See all <span id="next-count"></span> →</button></div>
+  <div id="next-list"></div>
+</div>
 
 <div class="today-grid">
   <!-- Your day: mood → what to do → what you did -->
@@ -1050,8 +1096,8 @@
 
     <div class="panel-card wallet-card">
       <div class="wallet-top">
-        <span style="font-size:1.8rem">🪙</span>
-        <div><div class="hero-num gold" id="balance">—</div><div class="hero-label" id="balance-cap-label">points to spend</div></div>
+        <span class="dup" style="font-size:1.8rem">🪙</span>
+        <div class="dup"><div class="hero-num gold" id="balance">—</div><div class="hero-label" id="balance-cap-label">points to spend</div></div>
         <div class="break-counter-chip" id="break-counter-chip" style="display:none;margin-left:auto"></div>
       </div>
       <div class="hero-foot" id="bonus-line" style="margin-top:6px"></div>
@@ -1135,8 +1181,8 @@
 <!-- ═══════════════ HABITS TAB ═══════════════ -->
 <div id="panel-habits" style="display:none">
 
-  <div class="section-header" style="margin-bottom:14px">
-    <div class="section-title">Habit tracker · last 3 weeks</div>
+  <div class="section-header" style="margin-bottom:10px">
+    <div class="section-title">Today's habits</div>
     <button class="btn btn-secondary" style="font-size:0.78rem;padding:6px 12px" onclick="loadHabitsMap(true)">↻ Refresh</button>
   </div>
 
@@ -1144,6 +1190,8 @@
     Loading habits…
   </div>
   <div id="habits-map-wrap" style="display:none">
+    <div id="habits-today" style="margin-bottom:24px"></div>
+    <div class="section-title" style="margin-bottom:10px">Last 3 weeks</div>
     <div class="habit-grid-wrap">
       <table class="habit-grid" id="habits-map-table"></table>
     </div>
@@ -1162,6 +1210,22 @@
 <div>
   <!-- Weekly wrap hero card -->
   <div id="weekly-wrap" style="margin-bottom:20px"></div>
+  <div id="streak-summary" style="margin-bottom:16px"></div>
+
+  <div class="panel-card">
+    <div class="panel-title"><h3>📊 Last 14 days</h3><small id="days-goal-label"></small></div>
+    <p class="cfg-sub" id="days-detail" aria-live="polite"></p>
+    <div id="history-list"></div>
+  </div>
+
+</div>
+<div>
+  <div class="section-header" style="margin-bottom:10px">
+    <div class="section-title">🏆 Badges</div><small style="color:var(--muted);font-size:0.75rem" id="badge-count"></small>
+  </div>
+  <div class="badge-grid" id="badge-grid"></div>
+  <button class="link-btn" id="badge-more" onclick="allBadges = !allBadges; renderBadges(badgeList)" style="margin:6px 0 20px"></button>
+
   <!-- Mood over time -->
   <div class="panel-card mood-panel">
     <div class="panel-title"><h3>😊 Mood over time</h3>
@@ -1173,19 +1237,6 @@
     </div>
     <div id="mood-chart-wrap"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
   </div>
-
-  <!-- 14-day stat chips (streak / best / avg) -->
-  <div id="streak-summary" style="margin-bottom:16px"></div>
-
-  <div class="section-title" style="margin-bottom:10px">Last 14 days</div>
-  <div id="history-list"></div>
-
-</div>
-<div>
-  <div class="section-header" style="margin-bottom:10px">
-    <div class="section-title">🏆 Badges</div><small style="color:var(--muted);font-size:0.75rem" id="badge-count"></small>
-  </div>
-  <div class="badge-grid" id="badge-grid" style="margin-bottom:24px"></div>
 
   <div class="section-header" style="margin-bottom:10px">
     <div class="section-title">Recent transactions</div>
@@ -1199,18 +1250,32 @@
 <!-- ═══════════════ SETTINGS TAB ═══════════════ -->
 <div id="panel-settings" style="display:none">
 
-  <div class="section-title" style="margin-bottom:16px">TickTick popups for Windows</div>
-  <div class="card" id="popups-card" style="margin-bottom:24px">
-    <div class="cfg-row" style="gap:16px">
-      <div>
-        <div class="cfg-label">Celebrate tasks you complete in the TickTick app</div>
-        <div class="cfg-sub">The code signs the popups program in as you. Don't share it.</div>
+  <details class="cfg-group">
+    <summary><span class="ic">🎯</span><span><b>Goals & limits</b><small>Daily goal, balance cap, multiplier</small></span></summary>
+  <div class="card" style="margin-bottom:24px">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="cfg-row">
+        <div><div class="cfg-label">🎯 Daily goal (pts)</div><div class="cfg-sub">Progress bar target</div></div>
+        <input id="cfg-goal" oninput="drawRates()" type="number" min="1" step="0.5" class="cfg-input" />
       </div>
-      <button class="btn btn-primary" onclick="copyPopupsCode()">Copy connection code</button>
+      <div class="cfg-row">
+        <div><div class="cfg-label">🔒 Balance cap (pts)</div><div class="cfg-sub">Max balance (0 = no cap)</div></div>
+        <input id="cfg-cap" type="number" min="0" step="1" class="cfg-input" />
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-label">⚡ Score multiplier</div><div class="cfg-sub">Multiply all earned pts</div></div>
+        <input id="cfg-multiplier" type="number" min="1" step="0.5" class="cfg-input" />
+      </div>
+      <div class="cfg-row">
+        <div><div class="cfg-label">☕ Max breaks per day</div><div class="cfg-sub">Hard limit on break rewards</div></div>
+        <input id="cfg-max-breaks" type="number" min="1" step="1" class="cfg-input" />
+      </div>
     </div>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Scoring rules</div>
+  <details class="cfg-group">
+    <summary><span class="ic">📝</span><span><b>Scoring rules</b><small>Points for tasks, tags and habits</small></span></summary>
   <div class="card" style="margin-bottom:24px">
     <div class="card-label" style="text-align:left;margin-bottom:12px">Bonus points per tag / priority</div>
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -1232,45 +1297,27 @@
       <div class="cfg-row"><span class="cfg-label">Low-completion threshold (%)</span><input id="cfg-habit-low-threshold" type="number" min="0" max="100" step="1" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">Extra habit points</span><input id="cfg-habit-low-bonus" type="number" min="0" step="0.1" class="cfg-input" /></div>
     </div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Focus timer scores</div>
+  <details class="cfg-group">
+    <summary><span class="ic">🍅</span><span><b>Focus timer scores</b><small>Points for each timer</small></span></summary>
   <div class="card" style="margin-bottom:24px">
     <div class="card-label" style="text-align:left;margin-bottom:12px">Points per completed focus session — new timers appear here automatically at 0.2 pts</div>
     <div id="focus-scores-list" style="display:flex;flex-direction:column;gap:12px"></div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Forfeit goals</div>
+  <details class="cfg-group">
+    <summary><span class="ic">🤝</span><span><b>Forfeit goals</b><small>Points won and lost for each goal</small></span></summary>
   <div class="card" style="margin-bottom:24px">
-    <div class="card-label" style="text-align:left;margin-bottom:12px">For each goal: ✅ points you earn on an approved day, ❌ points you lose on a missed day. Leave blank to use the defaults above. If a missed day is later approved, the points come back.</div>
+    <div class="card-label" style="text-align:left;margin-bottom:12px">For each goal: ✅ points you earn on an approved day, ❌ points you lose on a missed day. Leave blank to use the defaults in Scoring rules. If a missed day is later approved, the points come back.</div>
     <div id="forfeit-scores-list" style="display:flex;flex-direction:column;gap:12px"></div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Sound &amp; vibration</div>
-  <div class="card" style="margin-bottom:24px">
-    <div style="display:flex;flex-direction:column;gap:12px">
-      <div class="cfg-row"><div><div class="cfg-label">🔊 Sounds</div><div class="cfg-sub">When you earn points, finish quests, level up or redeem</div></div><input id="fx-sound" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
-      <div class="cfg-row"><div><div class="cfg-label">📳 Vibration</div><div class="cfg-sub">Phone only</div></div><input id="fx-vibe" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
-      <div class="cfg-row"><span class="cfg-label">Volume</span><input id="fx-vol" type="range" min="0" max="100" step="5" oninput="saveFxSettings()" style="width:140px" /></div>
-      <div id="fx-vibe-note" style="display:none;font-size:0.78rem;color:var(--muted)">This browser can't vibrate (iPhone browsers don't allow it). Sounds still work.</div>
-    </div>
-    <button class="btn btn-primary" onclick="testFx()" style="width:100%;margin-top:16px;padding:11px;text-align:center">▶ Try it</button>
-  </div>
-
-  <div class="section-title" style="margin-bottom:16px">Notifications</div>
-  <div class="card" style="margin-bottom:24px">
-    <div style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
-      Used for: break timers, inactivity warnings, and other reward reminders.<br>
-      If permission shows <strong>default</strong>, tap the button below to enable.
-    </div>
-    <div id="notif-diag" style="font-size:0.78rem;color:var(--muted);margin-bottom:14px;line-height:1.6">—</div>
-    <button class="btn btn-primary" onclick="testNotification()" style="width:100%;padding:11px;text-align:center">🔔 Enable &amp; test notifications</button>
-  </div>
-
-  <div class="section-title" style="margin-bottom:16px">Mood multipliers</div>
+  <details class="cfg-group">
+    <summary><span class="ic">😊</span><span><b>Mood multipliers</b><small>Extra points on tougher days</small></span></summary>
   <div class="card" style="margin-bottom:24px">
     <div class="card-label" style="text-align:left;margin-bottom:12px">Points earned are multiplied by your daily mood. Worse day = more points.</div>
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -1280,33 +1327,11 @@
       <div class="cfg-row"><span class="cfg-label">😔 Bad</span>    <input id="cfg-mood-bad"      type="number" min="1" step="0.05" class="cfg-input" /></div>
       <div class="cfg-row"><span class="cfg-label">😩 Terrible</span><input id="cfg-mood-terrible" type="number" min="1" step="0.05" class="cfg-input" /></div>
     </div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Goals & limits</div>
-  <div class="card" style="margin-bottom:24px">
-    <div style="display:flex;flex-direction:column;gap:14px">
-      <div class="cfg-row">
-        <div><div class="cfg-label">🎯 Daily goal (pts)</div><div class="cfg-sub">Progress bar target</div></div>
-        <input id="cfg-goal" oninput="drawRates()" type="number" min="1" step="0.5" class="cfg-input" />
-      </div>
-      <div class="cfg-row">
-        <div><div class="cfg-label">🔒 Balance cap (pts)</div><div class="cfg-sub">Max balance (0 = no cap)</div></div>
-        <input id="cfg-cap" type="number" min="0" step="1" class="cfg-input" />
-      </div>
-      <div class="cfg-row">
-        <div><div class="cfg-label">⚡ Score multiplier</div><div class="cfg-sub">Multiply all earned pts</div></div>
-        <input id="cfg-multiplier" type="number" min="1" step="0.5" class="cfg-input" />
-      </div>
-      <div class="cfg-row">
-        <div><div class="cfg-label">☕ Max breaks per day</div><div class="cfg-sub">Hard limit on break rewards</div></div>
-        <input id="cfg-max-breaks" type="number" min="1" step="1" class="cfg-input" />
-      </div>
-    </div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
-  </div>
-
-  <div class="section-title" style="margin-bottom:16px">Fair reward prices</div>
+  <details class="cfg-group">
+    <summary><span class="ic">💶</span><span><b>Fair reward prices</b><small>How money and time turn into points</small></span></summary>
   <div class="card" style="margin-bottom:24px">
     <div style="display:flex;flex-direction:column;gap:14px">
       <div class="cfg-row" style="gap:16px">
@@ -1328,10 +1353,11 @@
     </div>
     <div class="rw-price" id="rates-out" aria-live="polite"></div>
     <div class="cfg-sub" style="margin-top:10px">Saving updates every reward set to “Work it out for me”. Prices you set yourself stay as they are.</div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Inactivity penalty</div>
+  <details class="cfg-group">
+    <summary><span class="ic">⏳</span><span><b>Inactivity penalty</b><small>What happens after days without activity</small></span></summary>
   <div class="card" style="margin-bottom:24px">
     <div style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">
       Penalties start after the grace period. The selected percentage is deducted from your balance on each penalty day until it reaches zero. Changing these settings restarts inactivity tracking.
@@ -1346,10 +1372,36 @@
         <input id="cfg-inactivity-percent" type="number" min="1" max="100" step="1" class="cfg-input" />
       </div>
     </div>
-    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
+  </details>
 
-  <div class="section-title" style="margin-bottom:16px">Special Reward Password</div>
+  <details class="cfg-group">
+    <summary><span class="ic">🔊</span><span><b>Sound &amp; vibration</b><small>What you hear and feel</small></span></summary>
+  <div class="card" style="margin-bottom:24px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="cfg-row"><div><div class="cfg-label">🔊 Sounds</div><div class="cfg-sub">When you earn points, finish quests, level up or redeem</div></div><input id="fx-sound" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
+      <div class="cfg-row"><div><div class="cfg-label">📳 Vibration</div><div class="cfg-sub">Phone only</div></div><input id="fx-vibe" type="checkbox" onchange="saveFxSettings()" style="width:22px;height:22px" /></div>
+      <div class="cfg-row"><span class="cfg-label">Volume</span><input id="fx-vol" type="range" min="0" max="100" step="5" oninput="saveFxSettings()" style="width:140px" /></div>
+      <div id="fx-vibe-note" style="display:none;font-size:0.78rem;color:var(--muted)">This browser can't vibrate (iPhone browsers don't allow it). Sounds still work.</div>
+    </div>
+    <button class="btn btn-primary" onclick="testFx()" style="width:100%;margin-top:16px;padding:11px;text-align:center">▶ Try it</button>
+  </div>
+  </details>
+
+  <details class="cfg-group">
+    <summary><span class="ic">🔔</span><span><b>Notifications</b><small>Permission and a test</small></span></summary>
+  <div class="card" style="margin-bottom:24px">
+    <div style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">
+      Used for: break timers, inactivity warnings, and other reward reminders.<br>
+      If permission shows <strong>default</strong>, tap the button below to enable.
+    </div>
+    <div id="notif-diag" style="font-size:0.78rem;color:var(--muted);margin-bottom:14px;line-height:1.6">—</div>
+    <button class="btn btn-primary" onclick="testNotification()" style="width:100%;padding:11px;text-align:center">🔔 Enable &amp; test notifications</button>
+  </div>
+  </details>
+
+  <details class="cfg-group">
+    <summary><span class="ic">🔑</span><span><b>Special Reward Password</b><small>Shown when you redeem certain rewards</small></span></summary>
   <div class="sf-settings-card">
     <div style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">
       Save a password here. On rewards where you enable "Show special reward password", it will be revealed on the Today tab with a countdown timer when redeemed.
@@ -1363,6 +1415,21 @@
     </div>
     <div id="sf-password-status" style="font-size:0.78rem;color:var(--muted);margin-top:10px;text-align:center"></div>
   </div>
+  </details>
+
+  <details class="cfg-group" id="popups-group">
+    <summary><span class="ic">🪟</span><span><b>TickTick popups for Windows</b><small>Connect the program on your PC</small></span></summary>
+  <div class="card" id="popups-card" style="margin-bottom:24px">
+    <div class="cfg-row" style="gap:16px">
+      <div>
+        <div class="cfg-label">Celebrate tasks you complete in the TickTick app</div>
+        <div class="cfg-sub">The code signs the popups program in as you. Don't share it.</div>
+      </div>
+      <button class="btn btn-primary" onclick="copyPopupsCode()">Copy connection code</button>
+    </div>
+  </div>
+  </details>
+
   <div class="unsaved" id="unsaved" role="status"><span>Unsaved changes</span>
     <button class="btn" onclick="discardConfig()">Discard</button><button class="btn btn-primary" onclick="saveConfig()">Save</button></div>
 </div>
@@ -1490,7 +1557,7 @@
     card.className = "hero-card streak-card " + status;
     document.getElementById("streak-num").textContent = streak;
     document.getElementById("streak-label").textContent =
-      status === "done" ? "day streak · today counts ✓" :
+      status === "done" ? DESK.matches ? "day streak ✓" : "day streak · today counts ✓" :
       status === "frozen" ? "day streak · a freeze saved it" :
       status === "waiting" ? "day streak · do 1 thing today" : "day streak";
     document.getElementById("week-dots").innerHTML = (d.week || []).map(w => {
@@ -1502,12 +1569,15 @@
     document.getElementById("freeze-line").textContent =
       `🧊 ${fr}/${maxFr} streak freezes · best ${d.best_streak || streak}`;
 
+    card.title = document.getElementById("freeze-line").textContent;
+
     const lvl = d.level || { level: 1, title: "Spark", xp_in_level: 0, xp_for_next: 20, xp_to_next: 20 };
     document.getElementById("level-badge").textContent = lvl.level;
     document.getElementById("level-title").textContent = lvl.title;
     document.getElementById("xp-label").textContent = `Level ${lvl.level} · ${Math.round(d.xp || 0)} XP`;
     document.getElementById("xp-bar").style.width = Math.min(100, (lvl.xp_in_level / lvl.xp_for_next) * 100) + "%";
     document.getElementById("xp-next").textContent = `${lvl.xp_to_next} XP to level ${lvl.level + 1}`;
+    document.getElementById("xp-bar").closest(".hero-card").title = document.getElementById("xp-next").textContent;
 
     const total = d.today_total || 0, goal = currentDailyGoal;
     const pct = Math.min(1, total / goal);
@@ -1580,14 +1650,14 @@
     } else if (total < goal) {
       title = left <= 3 ? "Almost there! 💪" : "Nice, you're moving! ✨";
       msg = `${fmt(total)} pts today. Only ${fmt(left)} more to reach your goal.`;
-      if (openQuest) msg += ` Next quest: ${openQuest.title} (+${fmt(openQuest.reward)}).`;
+      if (openQuest && !DESK.matches) msg += ` Next quest: ${openQuest.title} (+${fmt(openQuest.reward)}).`;   // desktop shows the quests beside it
     } else {
       title = "Goal reached today! 🎉";
       msg = `${fmt(total)} pts, and your streak is ${streak} day${streak === 1 ? "" : "s"}.`;
       if (openQuest) msg += ` Bonus still open: ${openQuest.title} (+${fmt(openQuest.reward)}).`;
       else msg += " Anything else today is extra.";
     }
-    if (target) {
+    if (target && !DESK.matches) {
       const need = Math.max(0, target.cost - currentBalance);
       msg += need <= 0
         ? ` You can afford ${target.emoji || "🎁"} ${target.name} right now!`
@@ -1854,11 +1924,15 @@
     const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Rewards", emoji: "🎁" }];
     const known = new Set(cats.map(c => c.id));
     let html = "";
-    cats.forEach(c => {
-      const items = currentRewards.filter(r => (known.has(r.category) ? r.category : "other") === c.id).sort((a,b) => a.cost - b.cost);
+    // What you can redeem comes first (breaks are not rewards), then what is left of each category
+    const isReady = r => r.cost <= currentBalance && r.category !== "break" && !(r.unlock_minutes > 0);
+    const catOf = r => known.has(r.category) ? r.category : "other";
+    [{ id: "ready", name: "You can get now", emoji: "🎉" }, ...cats].forEach(g => {
+      const items = currentRewards.filter(r => g.id === "ready" ? isReady(r) : !isReady(r) && catOf(r) === g.id).sort((a,b) => a.cost - b.cost);
       if (!items.length) return;
-      html += `<div class="shop-cat">${c.emoji} ${escHtml(c.name)}</div><div class="shop-grid">`;
+      html += `<div class="shop-cat">${g.emoji} ${escHtml(g.name)}</div><div class="shop-grid">`;
       html += items.map(r => {
+        const c = cats.find(x => x.id === catOf(r)) || g;
         const can = currentBalance >= r.cost;
         const pct = Math.min(100, currentBalance / r.cost * 100);
         const unlock = r.unlock_minutes > 0 ? ` · 🔓 ${r.unlock_minutes} min` : "";
@@ -2480,7 +2554,15 @@
 
   function renderWorkspace() {
     if (!pendingLoaded) return;
-    renderLists(); renderPending(); renderTrack();
+    renderLists(); renderPending(); renderTrack(); renderNextTasks();
+  }
+
+  // Phone: the tasks of today that pay the most, without leaving Today
+  function renderNextTasks() {
+    const today = tasksIn("today"), top = today.slice().sort((a, b) => taskPoints(b) - taskPoints(a)).slice(0, 3);
+    document.getElementById("next-tasks").style.display = top.length ? "" : "none";
+    document.getElementById("next-count").textContent = today.length;
+    document.getElementById("next-list").innerHTML = top.map(t => taskRow(t, true)).join("");
   }
 
   function renderLists() {
@@ -2535,9 +2617,9 @@
   }
   let doneOpen = true;
 
-  function taskRow(t) {
+  function taskRow(t, showList = false) {
     const meta = [];
-    if (SMART_LISTS[currentList] || currentTag()) meta.push(escHtml(t.project));   // otherwise it's already the title
+    if (showList || SMART_LISTS[currentList] || currentTag()) meta.push(escHtml(t.project));   // otherwise it's already the title
 if (t.time) meta.push("🕑 " + t.time);
     if (!t.is_today && t.due_date) meta.push(`<span class="${t.due_date < pending.today ? "late" : ""}">${new Date(t.due_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>`);
     t.tags.forEach(n => { const g = findTag(n) || { label: n }; meta.push(`<button class="tag" data-tag="${escHtml(n)}" title="Show this tag">${g.color ? dot(g.color) : ""}${escHtml(g.label)}</button>`); });
@@ -2751,13 +2833,13 @@ if (t.time) meta.push("🕑 " + t.time);
     const b = e.target.closest("[data-list]"); if (b) openList(b.dataset.list);
   });
   const pendingList = document.getElementById("pending-list");
-  pendingList.addEventListener("click", e => {
+  [pendingList, document.getElementById("next-list")].forEach(el => el.addEventListener("click", e => {
     const row = e.target.closest("[data-task]"), tag = e.target.closest("[data-tag]");
     if (!row) return;
-    if (tag) openList(tagId(tag.dataset.tag));
+    if (tag) { openList(tagId(tag.dataset.tag)); if (!DESK.matches) switchTab("tasks"); }
     else if (e.target.closest(".tk-check")) { if (pending.can_write) completeTask(row.dataset.task, row); }
     else if (!row.classList.contains("done")) openEditor(row.dataset.task);
-  });
+  }));
   // Point at a task to see how far it moves you towards the reward
   pendingList.addEventListener("mouseover", e => {
     const row = e.target.closest("[data-task]");
@@ -2783,8 +2865,13 @@ if (t.time) meta.push("🕑 " + t.time);
 
     const res = await fetch("/api/habits/map");
     if (!res.ok) { loading.textContent = "Failed to load habits."; return; }
-    const data = await res.json();
+    drawHabits(await res.json());
+  }
 
+  let habitData = null;
+  function drawHabits(data) {
+    const loading = document.getElementById("habits-map-loading"), wrap = document.getElementById("habits-map-wrap"), table = document.getElementById("habits-map-table");
+    habitData = data;
     if (!data.habits || !data.habits.length) {
       loading.textContent = "No habits found in TickTick.";
       return;
@@ -2873,7 +2960,27 @@ if (t.time) meta.push("🕑 " + t.time);
     loading.style.display = "none";
     wrap.style.display    = "";
     _habitsLoaded = true;
+    const grid = table.parentElement; grid.scrollLeft = grid.scrollWidth;   // open on today, not three weeks ago
+
+    const doneToday = h => data.checkins[h.id][days.length - 1];
+    document.getElementById("habits-today").innerHTML = data.habits.slice().sort((a, b) => doneToday(a) - doneToday(b)).map(h => `
+      <div class="tk-row ${doneToday(h) ? "done" : ""}">
+        ${doneToday(h) ? `<span class="tk-check" style="cursor:default">✓</span>`
+          : `<button class="tk-check" data-habit="${escHtml(h.id)}" ${data.can_write ? "" : "disabled"} title="Mark done today" aria-label="Mark ${escHtml(h.name)} done today">✓</button>`}
+        <div class="tk-main-col"><div class="tk-name">${escHtml(h.name)}</div></div>
+        <div class="tk-pts">+${fmt(h.points * ((lastScore && lastScore.active_multiplier) || 1))}</div>
+      </div>`).join("") + (data.can_write ? "" : `<p class="cfg-sub" style="margin-top:8px">Reconnect TickTick once to check habits off here.</p>`);
   }
+  document.getElementById("habits-today").addEventListener("click", async e => {
+    const b = e.target.closest("[data-habit]"); if (!b || b.disabled) return;
+    const id = b.dataset.habit, row = b.closest(".tk-row");
+    b.disabled = true; row.classList.add("done"); fx("tap");
+    if (!await postJson(`/api/habits/${encodeURIComponent(id)}/checkin`, {})) {
+      b.disabled = false; row.classList.remove("done"); showToast("Couldn't check it in TickTick. Try again."); return;
+    }
+    const checks = habitData.checkins[id]; if (checks) checks[checks.length - 1] = true;
+    await loadScore(); drawHabits(habitData);
+  });
 
   // ── History ────────────────────────────────────────────────────────────────
   async function loadHistory() {
@@ -2881,7 +2988,7 @@ if (t.time) meta.push("🕑 " + t.time);
     const data = await res.json();
     renderWeeklySummary(data.days, data.daily_goal || 8, data.streak);
     renderStreakSummary(data.days, data.streak);
-    renderHistoryDays(data.days, data.streak);
+    renderHistoryDays(data.days, data.daily_goal || 8);
     renderTransactions(data.transactions);
     renderBadges(data.achievements || []);
     loadMoods(moodRange);
@@ -2959,10 +3066,16 @@ if (t.time) meta.push("🕑 " + t.time);
       </div>${insight}`;
   }
 
+  let badgeList = [], allBadges = false;
   function renderBadges(list) {
-    const got = list.filter(b => b.unlocked).length;
+    badgeList = list;
+    const got = list.filter(b => b.unlocked).length, near = b => b.unlocked ? 2 : (b.progress || 0) / (b.target || 1);
+    const shown = allBadges ? list : list.slice().sort((a, b) => near(b) - near(a)).slice(0, Math.max(6, Math.ceil(got / 6) * 6));
     document.getElementById("badge-count").textContent = `${got}/${list.length} unlocked`;
-    document.getElementById("badge-grid").innerHTML = list.map(b => `
+    const more = document.getElementById("badge-more");
+    more.style.display = allBadges || shown.length < list.length ? "" : "none";
+    more.textContent = allBadges ? "Show fewer" : `Show all ${list.length}`;
+    document.getElementById("badge-grid").innerHTML = shown.map(b => `
       <div class="badge-card ${b.unlocked ? "unlocked" : "locked"}">
         <div class="bi">${b.icon}</div><div class="bt">${escHtml(b.title)}</div>
         <div class="bd">${b.unlocked ? escHtml(b.desc) : `${escHtml(b.desc)} · ${fmt(b.progress)}/${b.target}`}</div>
@@ -2982,27 +3095,27 @@ if (t.time) meta.push("🕑 " + t.time);
       </div>`;
   }
 
-  function renderHistoryDays(days, streak) {
-    const maxScore = Math.max(...days.map(d => d.total), 1);
-    const today = new Date().toISOString().split("T")[0];
-    document.getElementById("history-list").innerHTML = days.map(d => {
-      const isToday = d.date === today;
-      const pct = (d.total / maxScore) * 100;
-      const dateStr = new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-      const parts = [];
-      if (d.task_count)  parts.push(`${d.task_count}t`);
-      if (d.habit_count) parts.push(`${d.habit_count}h`);
-      if (d.focus_count) parts.push(`${d.focus_count}f`);
-      if (d.forfeit_count) parts.push(`${d.forfeit_count}g`);
-      return `<div class="history-day ${isToday ? "today-row" : ""} ${d.total === 0 ? "zero-row" : ""}">
-        <div class="hdate">${dateStr}${isToday ? " <span style='color:var(--accent);font-size:0.65rem'>TODAY</span>" : ""}</div>
-        <div class="hbar-wrap">
-          <div class="hbar-track"><div class="hbar-fill" style="width:${pct}%"></div></div>
-          <div style="font-size:0.65rem;color:var(--muted);margin-top:2px">${parts.join(" · ") || "—"}</div>
-        </div>
-        <div class="hscore">${d.total > 0 ? d.total : "—"}</div>
-      </div>`;
-    }).join("");
+  function renderHistoryDays(days, goal) {
+    const list = days.slice().reverse(), top = Math.max(goal, ...list.map(d => d.total)), best = Math.max(...list.map(d => d.total));
+    const plural = (n, w) => n ? `${n} ${w}${n === 1 ? "" : "s"}` : "";
+    const text = d => {
+      const date = new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      const what = [plural(d.task_count, "task"), plural(d.habit_count, "habit"), plural(d.focus_count, "focus session"), plural(d.forfeit_count, "Forfeit goal")].filter(Boolean).join(", ");
+      return `${date}: ${fmt(d.total)} pts${what ? " · " + what : ""}`;
+    };
+    const firstBest = list.findIndex(d => d.total === best), last = list.length - 1;
+    const box = document.getElementById("history-list"), detail = document.getElementById("days-detail");
+    box.innerHTML = `<div class="days" role="group" aria-label="Points per day, last 14 days">
+      <div class="days-goal" style="--h:${goal / top}"></div>` + list.map((d, i) => {
+        const dt = new Date(d.date + "T12:00:00");
+        return `<button class="day ${i === last ? "today" : ""}" data-i="${i}" aria-label="${text(d)}">
+          <span class="plot">${d.total > 0 ? `<i style="height:${d.total / top * 100}%">${i === last || i === firstBest ? `<em>${fmt(d.total)}</em>` : ""}</i>` : ""}</span>
+          <span class="wk">${dt.toLocaleDateString("en-US", { weekday: "narrow" })}</span><span class="dn">${dt.getDate()}</span></button>`;
+      }).join("") + `</div>`;
+    document.getElementById("days-goal-label").textContent = `┄ daily goal: ${fmt(goal)} pts`;
+    const show = i => { detail.textContent = text(list[i]); box.querySelectorAll(".day").forEach((b, k) => b.classList.toggle("sel", k === i)); };
+    box.querySelectorAll(".day").forEach((b, i) => ["click", "mouseenter", "focus"].forEach(ev => b.addEventListener(ev, () => show(i))));
+    show(last);
   }
 
   function renderTransactions(txns) {
@@ -3373,8 +3486,9 @@ if (t.time) meta.push("🕑 " + t.time);
   function fitDesktop() { if (DESK.matches && document.getElementById("tab-today").classList.contains("active")) switchTab("tasks"); }
   DESK.addEventListener("change", fitDesktop);
   fitDesktop();
-  if (new URLSearchParams(location.search).has("popups")) { history.replaceState(null, "", "/"); switchTab("settings"); }
+  if (new URLSearchParams(location.search).has("popups")) { history.replaceState(null, "", "/"); switchTab("settings"); document.getElementById("popups-group").open = true; document.getElementById("popups-group").scrollIntoView(); }
   loadRewards().then(() => loadScore());
+  if (!DESK.matches) loadPending(true);   // on desktop the task list is already loading
   loadPunishments();
   loadSFStatus();
   initNotifications();

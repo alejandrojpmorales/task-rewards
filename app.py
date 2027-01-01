@@ -1496,7 +1496,7 @@ def get_score():
         if not hid or hid in counted_habit_ids:
             continue
         modified_today = (habit.get("modifiedTime") or "")[:10] == today
-        if modified_today and habit.get("totalCheckIns", 0) > 0:
+        if hid in state.get("checked", []) or (modified_today and habit.get("totalCheckIns", 0) > 0):
             score, breakdown, completion = habit_score(habit, scoring, wallet)
             state["habits"].append({
                 "id": hid, "title": habit.get("name", "Habit"),
@@ -2546,6 +2546,35 @@ def pull_forfeit_from_edge():
     return result
 
 
+@app.route("/api/habits/<habit_id>/checkin", methods=["POST"])
+def check_in_habit(habit_id):
+    """Mark a habit done today in TickTick. /api/score then credits it, once."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    if not _TICKTICK_ID.fullmatch(habit_id):
+        return jsonify({"error": "invalid_habit"}), 400
+    if not can_write():
+        return jsonify({"error": "reconnect"}), 403
+    habits, err = fetch_habits(auth_headers())
+    if err:
+        return jsonify({"error": "ticktick_unreachable"}), 502
+    habit = next((h for h in habits if h.get("id") == habit_id), None)
+    if not habit:
+        return jsonify({"error": "habit_not_found"}), 404
+    today = game_today()
+    if not session.get("demo"):
+        goal = habit.get("goal") or 1.0   # "8 glasses" is done when all 8 are logged
+        _, err = ticktick_write(f"/habit/{habit_id}/checkin",
+                                {"stamp": int(today.replace("-", "")), "value": goal, "goal": goal})
+        if err:
+            return err
+    state = load_state(today)
+    if habit_id not in state.setdefault("checked", []):
+        state["checked"].append(habit_id)
+        save_state(state)
+    return jsonify({"ok": True})
+
+
 @app.route("/api/habits/map")
 def habits_map():
     if "access_token" not in session:
@@ -2557,8 +2586,10 @@ def habits_map():
         habits_list = []
 
     # Master list of habits (current ones in TickTick)
+    wallet = load_wallet()
+    scoring = wallet.get("scoring", DEFAULT_SCORING)
     all_habits = [
-        {"id": h["id"], "name": h.get("name", "Habit")}
+        {"id": h["id"], "name": h.get("name", "Habit"), "points": habit_score(h, scoring, wallet)[0]}
         for h in habits_list if h.get("id")
     ]
     habit_ids = {h["id"] for h in all_habits}
@@ -2585,6 +2616,7 @@ def habits_map():
         "habits": all_habits,
         "days": days,
         "checkins": checkins,
+        "can_write": can_write(),
     })
 
 
