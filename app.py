@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import math
 import uuid
 import base64
 import random
@@ -93,6 +94,17 @@ DEFAULT_SCORING = {
     "focus_morning_routine":      0.3,
     "focus_cooking":              0.3,
     "focus_class":                0.2,
+}
+
+# Fair reward prices. Everything is valued in euros first, so bought and free
+# rewards share one scale, then turned into points through a full day's effort:
+#   value = euros + hours * free_hour
+#   euros per point = hourly_pay * goal_hours * treat_percent% / daily goal
+DEFAULT_REWARD_RATES = {
+    "hourly_pay":    40.0,   # what an hour of work pays
+    "goal_hours":    6.0,    # hours of effort behind a day that reaches the goal
+    "treat_percent": 5.0,    # share of those earnings that goes to treats
+    "free_hour":     15.0,   # what an hour of a free treat is worth
 }
 
 DEFAULT_HABIT_LOW_COMPLETION_THRESHOLD = 15.0
@@ -1864,6 +1876,7 @@ def get_config():
     return jsonify({
         "scoring": wallet.get("scoring", DEFAULT_SCORING),
         "daily_goal": wallet.get("daily_goal", 8.0),
+        "reward_rates": reward_rates(wallet),
         "balance_cap": wallet.get("balance_cap"),
         "active_multiplier": wallet.get("active_multiplier", 1.0),
         "max_breaks_per_day": wallet.get("max_breaks_per_day", 3),
@@ -1908,6 +1921,13 @@ def update_config():
         wallet["daily_goal"] = max(0.0, float(data.get("daily_goal", wallet.get("daily_goal", 8.0))))
     except (ValueError, TypeError):
         pass
+    if isinstance(data.get("reward_rates"), dict):
+        now = reward_rates(wallet)
+        wallet["reward_rates"] = {
+            k: number(data["reward_rates"].get(k), now[k], 0.0 if k == "free_hour" else 0.01,
+                      100.01 if k == "treat_percent" else 1e4)
+            for k in DEFAULT_REWARD_RATES}
+    price_rewards(wallet)
     try:
         cap = data.get("balance_cap")
         wallet["balance_cap"] = max(0.0, float(cap)) if cap not in (None, "", 0) else None
@@ -2093,7 +2113,7 @@ def get_rewards():
         return jsonify({"error": "not_authenticated"}), 401
     wallet = load_wallet()
     return jsonify({"rewards": wallet["rewards"], "balance": wallet["balance"],
-                    "categories": REWARD_CATEGORIES})
+                    "categories": REWARD_CATEGORIES, "rates": reward_rates(wallet)})
 
 
 @app.route("/api/punish", methods=["POST"])
@@ -2151,37 +2171,100 @@ def delete_reward(reward_id):
     return jsonify({"rewards": wallet["rewards"]})
 
 
+def number(value, default: float, low: float = 0.0, high: float = 1e6) -> float:
+    """value as a number within bounds, or default (also for NaN)."""
+    try:
+        value = float(value)
+    except (ValueError, TypeError):
+        return default
+    return value if low <= value < high else default
+
+
+def reward_rates(wallet: dict) -> dict:
+    saved = wallet.get("reward_rates") or {}
+    rates = {k: saved.get(k, d) for k, d in DEFAULT_REWARD_RATES.items()}
+    rates["daily_goal"] = wallet.get("daily_goal") or 8.0
+    rates["euro_per_point"] = (rates["hourly_pay"] * rates["goal_hours"]
+                               * rates["treat_percent"] / 100 / rates["daily_goal"])
+    return rates
+
+
+def price_rewards(wallet: dict):
+    """Work out the price of every reward that follows the formula."""
+    rates = reward_rates(wallet)
+    for r in wallet["rewards"]:
+        if r.get("auto_price"):
+            value = r["euros"] + r["hours"] * rates["free_hour"]
+            r["cost"] = max(0.5, math.floor(value / rates["euro_per_point"] * 2 + 0.5) / 2)
+
+
+def clean_reward(r: dict):
+    """A reward ready to store, or None when it has no name."""
+    name = str(r.get("name") or "").strip()[:120]
+    if not name:
+        return None
+    euros, hours = number(r.get("euros"), 0.0), number(r.get("hours"), 0.0)
+    try:
+        unlock_minutes = max(0, int(r.get("unlock_minutes") or 0))
+    except (ValueError, TypeError):
+        unlock_minutes = 0
+    category = r.get("category") if r.get("category") in REWARD_CATEGORY_IDS else guess_category(name)
+    emoji = str(r.get("emoji") or "").strip()[:8] or next(
+        (c["emoji"] for c in REWARD_CATEGORIES if c["id"] == category), "🎁")
+    return {
+        "id": r.get("id") or str(uuid.uuid4()),
+        "name": name, "cost": number(r.get("cost", 1), 1.0), "unlock_minutes": unlock_minutes,
+        "euros": euros, "hours": hours, "auto_price": bool(r.get("auto_price")) and euros + hours > 0,
+        "category": category, "emoji": emoji,
+        "show_password": bool(r.get("show_password", False)),
+        "notif_enabled": bool(r.get("notif_enabled", True)),
+        "notif_title": str(r.get("notif_title") or "").strip(),
+        "notif_body":  str(r.get("notif_body")  or "").strip(),
+    }
+
+
+@app.route("/api/rewards", methods=["POST"])
+def add_reward():
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    reward = clean_reward({**data, "id": None})
+    if not reward:
+        return jsonify({"error": "name_required"}), 400
+    wallet = load_wallet()
+    wallet["rewards"].append(reward)
+    price_rewards(wallet)
+    save_wallet(wallet)
+    return jsonify({"rewards": wallet["rewards"]})
+
+
+@app.route("/api/rewards/<reward_id>", methods=["PATCH"])
+def edit_reward(reward_id):
+    """Change one reward, leaving the others and any field not sent as they are."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    wallet = load_wallet()
+    i = next((i for i, r in enumerate(wallet["rewards"]) if r["id"] == reward_id), None)
+    if i is None:
+        return jsonify({"error": "reward not found"}), 404
+    reward = clean_reward({**wallet["rewards"][i], **data, "id": reward_id})
+    if not reward:
+        return jsonify({"error": "name_required"}), 400
+    wallet["rewards"][i] = reward
+    price_rewards(wallet)
+    save_wallet(wallet)
+    return jsonify({"rewards": wallet["rewards"]})
+
+
 @app.route("/api/rewards", methods=["PUT"])
 def update_rewards():
     if "access_token" not in session:
         return jsonify({"error": "not_authenticated"}), 401
     data = request.get_json() or {}
-    clean = []
-    for r in data.get("rewards", []):
-        name = str(r.get("name", "")).strip()
-        try:
-            cost = float(r.get("cost", 1))
-        except (ValueError, TypeError):
-            cost = 1.0
-        try:
-            unlock_minutes = max(0, int(r.get("unlock_minutes") or 0))
-        except (ValueError, TypeError):
-            unlock_minutes = 0
-        category = r.get("category") if r.get("category") in REWARD_CATEGORY_IDS else guess_category(name)
-        emoji = str(r.get("emoji") or "").strip()[:4] or next(
-            (c["emoji"] for c in REWARD_CATEGORIES if c["id"] == category), "🎁")
-        if name:
-            clean.append({
-                "id": r.get("id") or str(uuid.uuid4()),
-                "name": name, "cost": cost, "unlock_minutes": unlock_minutes,
-                "category": category, "emoji": emoji,
-                "show_password": bool(r.get("show_password", False)),
-                "notif_enabled": bool(r.get("notif_enabled", True)),
-                "notif_title": str(r.get("notif_title") or "").strip(),
-                "notif_body":  str(r.get("notif_body")  or "").strip(),
-            })
     wallet = load_wallet()
-    wallet["rewards"] = clean
+    wallet["rewards"] = [c for c in map(clean_reward, data.get("rewards", [])) if c]
+    price_rewards(wallet)
     save_wallet(wallet)
     return jsonify({"rewards": wallet["rewards"]})
 

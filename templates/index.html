@@ -129,22 +129,12 @@
       background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px;
       display: flex; flex-direction: column; gap: 10px;
     }
-    .reward-edit-main { display: flex; gap: 8px; align-items: center; }
     .reward-edit-row input, .reward-edit-row select {
       background: var(--surface2); border: 1px solid var(--border);
       color: var(--text); border-radius: 8px; padding: 7px 10px; font-size: 0.85rem;
       outline: none; transition: border-color 0.15s; width: 100%;
     }
     .reward-edit-row input:focus { border-color: var(--accent); }
-    .reward-edit-main .input-name { flex: 1; }
-    .reward-edit-main .input-cost { width: 60px; text-align: center; flex-shrink: 0; }
-    .reward-edit-main .input-mins { width: 56px; text-align: center; flex-shrink: 0; }
-    .notif-section { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .notif-toggle-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
-    .notif-toggle-row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
-    .notif-fields { display: flex; flex-direction: column; gap: 6px; }
-    .notif-fields label { font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; display: block; }
-
     .edit-actions { display: flex; gap: 8px; margin-top: 10px; }
     .edit-actions .btn { flex: 1; text-align: center; padding: 10px; }
 
@@ -436,6 +426,9 @@
     .shop-mini div { height:100%; background: var(--gold); }
     .shop-pin { background:none; border:none; color: var(--muted); cursor:pointer; font-size: 0.95rem; padding: 4px; }
     .shop-pin.on { color: var(--gold); }
+    .shop-acts { display: flex; flex-shrink: 0; margin-right: -6px; }
+    .shop-acts button { min-width: 34px; min-height: 36px; border-radius: 8px; }
+    .shop-acts button:hover { background: var(--surface2); color: var(--text); }
     .punish-details { margin-top: 20px; }
     .punish-details summary { cursor:pointer; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 10px; }
 
@@ -640,8 +633,40 @@
       display: inline-flex; align-items: center; gap: 6px; }
     .ed-opt[aria-pressed="true"] { background: #e9e8f8; border-color: var(--accent); color: #3d37a8; font-weight: 600; }
     .ed-opt b { color: var(--gold); font-size: 0.74rem; }
-    .ed-tags { max-height: 132px; overflow-y: auto; margin-top: 8px; }
-    .ed-foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+    .ed-combo { position: relative; }
+    .ed-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 8px; cursor: text; }
+    .ed-field:focus-within { border-color: var(--accent); }
+    .ed-field #ed-find { flex: 1; width: auto; min-width: 110px; background: none; border: none; padding: 4px; }
+    .ed-chip { display: inline-flex; align-items: center; gap: 6px; background: #e9e8f8; color: #3d37a8; font-size: 0.82rem; font-weight: 600; border-radius: 99px; padding: 3px 4px 3px 10px; }
+    .ed-chip b, .ed-item b { color: var(--gold); font-size: 0.74rem; }
+    .ed-chip button { font: inherit; line-height: 1; color: inherit; background: none; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; }
+    .ed-chip button:hover { background: rgba(91,84,214,0.18); }
+    .ed-menu { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: 180px; overflow-y: auto; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+    .ed-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 7px; font-size: 0.88rem; cursor: pointer; }
+    .ed-item b { margin-left: auto; }
+    .ed-item[aria-selected="true"] { background: #e9e8f8; }
+    .ed-item.none { color: var(--muted); cursor: default; }
+    .rw-head { display: grid; grid-template-columns: 58px 1fr; gap: 8px; }
+    .rw-head #rw-emoji { text-align: center; font-size: 1.3rem; padding-left: 4px; padding-right: 4px; }
+    .rw-head #rw-name { font-size: 1.05rem; font-weight: 600; }
+    .rw-icons { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
+    .rw-icons button { font-size: 1.2rem; line-height: 1; width: 36px; height: 36px; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+    .rw-icons button:hover { background: var(--surface2); }
+    .rw-icons button[aria-pressed="true"] { background: #e9e8f8; border-color: var(--accent); }
+    .rw-cost { display: flex; align-items: center; gap: 10px; }
+    .ed-box .rw-cost input { width: 110px; }
+    .rw-cost span { font-size: 0.82rem; color: var(--muted); }
+    .rw-calc { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .rw-calc label { margin-top: 10px; }
+    .rw-price { background: var(--surface2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+    .rw-price b { display: block; font-size: 1.15rem; color: var(--gold); }
+    .rw-more { margin-top: 16px; }
+    .rw-more summary { font-size: 0.82rem; color: var(--muted); cursor: pointer; }
+    .ed-box label.rw-check { display: flex; align-items: center; gap: 9px; font-size: 0.86rem; font-weight: 400; color: var(--text); margin: 12px 0 0; cursor: pointer; }
+    .ed-box .rw-check input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+    .ed-foot .rw-del { color: #b3261e; margin-right: auto; }
+    .ed-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 20px; }
     .ed-foot .pays { flex: 1; font-size: 0.86rem; color: var(--muted); }
     .ed-foot .pays b { color: var(--gold); font-size: 1.05rem; }
     .ed-foot .btn { padding: 10px 16px; }
@@ -792,13 +817,55 @@
     <div class="ed-label">Priority</div>
     <div class="ed-opts" id="ed-prio"></div>
     <label for="ed-find">Tags</label>
-    <input id="ed-find" maxlength="64" placeholder="Find or create a tag" autocomplete="off" oninput="drawEditor()" />
-    <div class="ed-opts ed-tags" id="ed-tags"></div>
+    <div class="ed-combo" id="ed-combo">
+      <div class="ed-field" id="ed-field">
+        <span id="ed-chips" style="display:contents"></span>
+        <input id="ed-find" maxlength="64" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ed-menu" />
+      </div>
+      <div class="ed-menu" id="ed-menu" role="listbox" aria-label="Tags" style="display:none"></div>
+    </div>
     <div id="ed-notes-wrap"><label for="ed-notes">Notes</label><textarea id="ed-notes" rows="3"></textarea></div>
     <div class="ed-foot">
       <span class="pays">Pays <b id="ed-pays"></b></span>
       <button type="button" class="btn" onclick="closeEditor()">Cancel</button>
       <button class="btn btn-primary" id="ed-save">Save</button>
+    </div>
+  </form>
+</div>
+
+<div id="reward-modal" class="modal-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="rw-heading">
+  <form class="modal-box ed-box" id="rw-form" onsubmit="saveReward(event)">
+    <div class="modal-title" id="rw-heading" style="margin-bottom:12px"></div>
+    <div class="rw-head">
+      <input id="rw-emoji" maxlength="8" aria-label="Icon" autocomplete="off" oninput="drawReward()" />
+      <input id="rw-name" maxlength="120" required aria-label="Name" placeholder="What do you want to earn?" autocomplete="off" />
+    </div>
+    <div class="rw-icons" id="rw-icons" role="group" aria-label="Suggested icons"></div>
+    <div class="ed-label">Price</div>
+    <div class="ed-opts" id="rw-mode"></div>
+    <div id="rw-calc">
+      <div class="rw-calc">
+        <div><label for="rw-euros">What it costs (€)</label><input id="rw-euros" type="number" min="0" max="99999" step="any" inputmode="decimal" placeholder="0" oninput="drawReward()" /></div>
+        <div><label for="rw-hours">Time to enjoy it (hours)</label><input id="rw-hours" type="number" min="0" max="999" step="any" inputmode="decimal" placeholder="0" oninput="drawReward()" /></div>
+      </div>
+      <div class="rw-price" id="rw-price" aria-live="polite"></div>
+    </div>
+    <div class="rw-cost" id="rw-manual" style="margin-top:10px"><input id="rw-cost" aria-label="Price in points" type="number" min="0" max="99999" step="0.5" required inputmode="decimal" oninput="drawReward()" /><span id="rw-hint"></span></div>
+    <div class="ed-label">Category</div>
+    <div class="ed-opts" id="rw-cats"></div>
+    <details class="rw-more" id="rw-more">
+      <summary>When I redeem it</summary>
+      <label class="rw-check"><input type="checkbox" id="rw-notif" onchange="drawReward()" />Send a notification</label>
+      <div id="rw-notif-fields">
+        <label for="rw-notif-title">Notification title</label><input id="rw-notif-title" placeholder="Reward name" />
+        <label for="rw-notif-body">Notification text</label><input id="rw-notif-body" placeholder="Reward redeemed! 🎉" />
+      </div>
+      <label class="rw-check"><input type="checkbox" id="rw-pw" />Show the special reward password</label>
+    </details>
+    <div class="ed-foot">
+      <button type="button" class="btn rw-del" id="rw-del" onclick="deleteReward()">Delete</button>
+      <button type="button" class="btn" onclick="closeReward()">Cancel</button>
+      <button class="btn btn-primary" id="rw-save">Save</button>
     </div>
   </form>
 </div>
@@ -990,15 +1057,10 @@
     </div>
 
     <div class="section-header" style="margin-top:6px">
-      <div class="section-title">🛍️ Treat shop · tap one to redeem</div>
-      <button class="btn" id="edit-btn" onclick="toggleEdit()">Edit</button>
+      <div class="section-title">🛍️ Treat shop · tap to redeem</div>
+      <button class="btn" style="white-space:nowrap;flex-shrink:0" onclick="openReward()">+ Add reward</button>
     </div>
     <div class="rewards-list" id="rewards-list"></div>
-    <div id="edit-actions" style="display:none" class="edit-actions">
-      <button class="btn" onclick="addRewardRow()">+ Add</button>
-      <button class="btn btn-primary" onclick="saveRewards()">Save</button>
-      <button class="btn btn-danger" onclick="cancelEdit()">Cancel</button>
-    </div>
 
     <details class="punish-details">
       <summary>Punishments</summary>
@@ -1197,7 +1259,7 @@
     <div style="display:flex;flex-direction:column;gap:14px">
       <div class="cfg-row">
         <div><div class="cfg-label">🎯 Daily goal (pts)</div><div class="cfg-sub">Progress bar target</div></div>
-        <input id="cfg-goal" type="number" min="1" step="0.5" class="cfg-input" />
+        <input id="cfg-goal" oninput="drawRates()" type="number" min="1" step="0.5" class="cfg-input" />
       </div>
       <div class="cfg-row">
         <div><div class="cfg-label">🔒 Balance cap (pts)</div><div class="cfg-sub">Max balance (0 = no cap)</div></div>
@@ -1212,6 +1274,31 @@
         <input id="cfg-max-breaks" type="number" min="1" step="1" class="cfg-input" />
       </div>
     </div>
+    <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
+  </div>
+
+  <div class="section-title" style="margin-bottom:16px">Fair reward prices</div>
+  <div class="card" style="margin-bottom:24px">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="cfg-row" style="gap:16px">
+        <div><div class="cfg-label">💶 An hour of your work (€)</div><div class="cfg-sub">What you are paid</div></div>
+        <input id="cfg-pay" type="number" min="0" step="1" class="cfg-input" oninput="drawRates()" />
+      </div>
+      <div class="cfg-row" style="gap:16px">
+        <div><div class="cfg-label">⏱️ Effort behind your daily goal (hours)</div><div class="cfg-sub">Work you put in on a day you reach it</div></div>
+        <input id="cfg-effort" type="number" min="0" step="0.5" class="cfg-input" oninput="drawRates()" />
+      </div>
+      <div class="cfg-row" style="gap:16px">
+        <div><div class="cfg-label">🛍️ Share for treats (%)</div><div class="cfg-sub">How much of what you earn goes to rewards</div></div>
+        <input id="cfg-treat" type="number" min="0" step="0.5" class="cfg-input" oninput="drawRates()" />
+      </div>
+      <div class="cfg-row" style="gap:16px">
+        <div><div class="cfg-label">🌿 An hour of free time (€)</div><div class="cfg-sub">Prices rewards that cost no money</div></div>
+        <input id="cfg-free" type="number" min="0" step="1" class="cfg-input" oninput="drawRates()" />
+      </div>
+    </div>
+    <div class="rw-price" id="rates-out" aria-live="polite"></div>
+    <div class="cfg-sub" style="margin-top:10px">Saving updates every reward set to “Work it out for me”. Prices you set yourself stay as they are.</div>
     <button class="btn btn-primary" onclick="saveConfig()" style="width:100%;margin-top:16px;padding:11px;text-align:center">Save</button>
   </div>
 
@@ -1253,7 +1340,7 @@
 
 <script>
   // ── State ──────────────────────────────────────────────────────────────────
-  let editMode = false, punishEditMode = false;
+  let punishEditMode = false;
   let currentRewards = [], currentPunishments = [], currentBalance = 0;
   let currentDailyGoal = 8, currentTodayTotal = 0;
   let confirmCallback = null;
@@ -1545,13 +1632,11 @@
   async function removeRedeemed() {
     const { rewardId, rewardName } = celebrationQueue[0], btn = document.getElementById("ask-remove");
     btn.disabled = true;
-    let res = null;
-    try { res = await fetch(`/api/rewards/${encodeURIComponent(rewardId)}`, { method: "DELETE" }); } catch (e) {}
+    const ok = await sendReward(`/api/rewards/${encodeURIComponent(rewardId)}`, "DELETE");
     btn.disabled = false;
-    if (!res || !res.ok) { showToast("Couldn't remove it. Try again."); return; }
-    currentRewards = (await res.json()).rewards;
+    if (!ok) { showToast("Couldn't remove it. Try again."); return; }
     if (pinnedRewardName === rewardName) { pinnedRewardName = null; localStorage.removeItem("pinnedReward"); }
-    renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore);
+    refreshRewards();
     showToast(`${rewardName} removed from your shop`);
     nextCelebration();
   }
@@ -1723,86 +1808,39 @@
     if (!res.ok) return;
     const data = await res.json();
     currentRewards = data.rewards; currentBalance = data.balance;
-    rewardCategories = data.categories || [];
+    rewardCategories = data.categories || []; rewardRates = data.rates;
     renderRewards(); renderNextReward();
     if (lastScore) renderCoach(lastScore);
   }
 
   function renderRewards() {
     const list = document.getElementById("rewards-list");
-    if (editMode) {
-      list.innerHTML = currentRewards.map(r => {
-        const notifOn  = r.notif_enabled !== false;
-        const showPw   = !!r.show_password;
-        const notifTitle = escHtml(r.notif_title || "");
-        const notifBody  = escHtml(r.notif_body  || "");
-        const mins = r.unlock_minutes || 0;
-        return `
-        <div class="reward-edit-row" data-id="${r.id}">
-          <div class="reward-edit-main">
-            <input class="input-emoji" value="${escHtml(r.emoji || "")}" placeholder="🎁" title="Emoji" style="width:44px;text-align:center" />
-            <input class="input-name" value="${escHtml(r.name)}" placeholder="Reward name" />
-            <input class="input-cost" type="number" min="0" step="0.5" value="${r.cost}" title="Cost (pts)" />
-            <input class="input-mins" type="number" min="0" step="1" value="${mins}" title="Break duration (minutes, 0 = no break)" />
-            <button class="btn btn-danger" style="padding:6px 10px;flex-shrink:0" onclick="removeRewardRow(this)">✕</button>
-          </div>
-          <div class="notif-section">
-            <label class="notif-toggle-row">Category ${categorySelect(r.category)}</label>
-            <label class="notif-toggle-row">
-              <input type="checkbox" class="input-show-pw" ${showPw ? "checked" : ""} />
-              Show special reward password on redeem
-            </label>
-            <label class="notif-toggle-row">
-              <input type="checkbox" class="input-notif-enabled" ${notifOn ? "checked" : ""} onchange="toggleNotifFields(this)" />
-              Send notification on redeem
-            </label>
-            <div class="notif-fields" style="${notifOn ? "" : "display:none"}">
-              <div>
-                <label>Notification title <span style="color:var(--muted);font-size:0.68rem">(leave blank for default: 🎁 ${escHtml(r.name)})</span></label>
-                <input class="input-notif-title" value="${notifTitle}" placeholder="🎁 ${escHtml(r.name)}" />
-              </div>
-              <div>
-                <label>Notification body <span style="color:var(--muted);font-size:0.68rem">(leave blank for default)</span></label>
-                <input class="input-notif-body" value="${notifBody}" placeholder="${mins > 0 ? `Break started: ${mins} minutes` : `Reward redeemed! 🎉`}" />
-              </div>
-            </div>
-          </div>
+    if (!currentRewards.length) { list.innerHTML = `<div class="empty-state"><p>No rewards yet. Add the first thing you want to earn.</p></div>`; return; }
+    const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Rewards", emoji: "🎁" }];
+    const known = new Set(cats.map(c => c.id));
+    let html = "";
+    cats.forEach(c => {
+      const items = currentRewards.filter(r => (known.has(r.category) ? r.category : "other") === c.id).sort((a,b) => a.cost - b.cost);
+      if (!items.length) return;
+      html += `<div class="shop-cat">${c.emoji} ${escHtml(c.name)}</div><div class="shop-grid">`;
+      html += items.map(r => {
+        const can = currentBalance >= r.cost;
+        const pct = Math.min(100, currentBalance / r.cost * 100);
+        const unlock = r.unlock_minutes > 0 ? ` · 🔓 ${r.unlock_minutes} min` : "";
+        const sub = can ? `${fmt(r.cost)} pts · you can get it now${unlock}` : `${fmt(r.cost)} pts · ${fmt(r.cost - currentBalance)} to go${unlock}`;
+        const pinned = r.name === pinnedRewardName;
+        return `<div class="shop-item ${can ? "ready" : "locked"}" data-id="${r.id}" onclick="redeem('${r.id}','${escHtml(r.name).replace(/'/g, "\\'")}',${r.cost},this)">
+          <div class="shop-emoji">${escHtml(r.emoji || c.emoji)}</div>
+          <div class="shop-main"><div class="shop-name">${escHtml(r.name)}</div><div class="shop-sub">${sub}</div>
+            ${can ? "" : `<div class="shop-mini"><div style="width:${pct}%"></div></div>`}</div>
+          <div class="shop-acts">
+            <button class="shop-pin" title="Edit" aria-label="Edit ${escHtml(r.name)}" onclick="event.stopPropagation();openReward('${r.id}')">✎</button>
+            <button class="shop-pin ${pinned ? "on" : ""}" title="Save for this" aria-label="Save for ${escHtml(r.name)}" aria-pressed="${pinned}" onclick="event.stopPropagation();pinReward('${r.id}')">${pinned ? "★" : "☆"}</button></div>
         </div>`;
       }).join("");
-      const hdr = document.createElement("div");
-      hdr.style.cssText = "display:flex;gap:8px;font-size:0.68rem;color:var(--muted);padding:0 2px;margin-top:4px";
-      hdr.innerHTML = `<span style="width:44px">Icon</span><span style="flex:1">Name</span><span style="width:60px;text-align:center">pts</span><span style="width:56px;text-align:center">🔒 min</span><span style="width:36px"></span>`;
-      list.prepend(hdr);
-      document.getElementById("edit-actions").style.display = "flex";
-      document.getElementById("edit-btn").style.display = "none";
-    } else {
-      document.getElementById("edit-actions").style.display = "none";
-      document.getElementById("edit-btn").style.display = "";
-      if (!currentRewards.length) { list.innerHTML = `<div class="empty-state"><p>No rewards yet.</p></div>`; return; }
-      const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Rewards", emoji: "🎁" }];
-      const known = new Set(cats.map(c => c.id));
-      let html = "";
-      cats.forEach(c => {
-        const items = currentRewards.filter(r => (known.has(r.category) ? r.category : "other") === c.id).sort((a,b) => a.cost - b.cost);
-        if (!items.length) return;
-        html += `<div class="shop-cat">${c.emoji} ${escHtml(c.name)}</div><div class="shop-grid">`;
-        html += items.map(r => {
-          const can = currentBalance >= r.cost;
-          const pct = Math.min(100, currentBalance / r.cost * 100);
-          const unlock = r.unlock_minutes > 0 ? ` · 🔓 ${r.unlock_minutes} min` : "";
-          const sub = can ? `${fmt(r.cost)} pts · you can get it now${unlock}` : `${fmt(r.cost)} pts · ${fmt(r.cost - currentBalance)} to go${unlock}`;
-          const pinned = r.name === pinnedRewardName;
-          return `<div class="shop-item ${can ? "ready" : "locked"}" data-id="${r.id}" onclick="redeem('${r.id}','${escHtml(r.name).replace(/'/g, "\\'")}',${r.cost},this)">
-            <div class="shop-emoji">${r.emoji || c.emoji}</div>
-            <div class="shop-main"><div class="shop-name">${escHtml(r.name)}</div><div class="shop-sub">${sub}</div>
-              ${can ? "" : `<div class="shop-mini"><div style="width:${pct}%"></div></div>`}</div>
-            <button class="shop-pin ${pinned ? "on" : ""}" title="Save for this" onclick="event.stopPropagation();pinReward('${r.id}')">${pinned ? "★" : "☆"}</button>
-          </div>`;
-        }).join("");
-        html += `</div>`;
-      });
-      list.innerHTML = html;
-    }
+      html += `</div>`;
+    });
+    list.innerHTML = html;
   }
 
   function pinReward(id) {
@@ -1812,10 +1850,103 @@
     renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore);
   }
 
-  function categorySelect(selected) {
-    const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Other", emoji: "🎁" }];
-    return `<select class="input-category">${cats.map(c => `<option value="${c.id}" ${c.id === (selected || "other") ? "selected" : ""}>${c.emoji} ${escHtml(c.name)}</option>`).join("")}</select>`;
+  // ── Reward editor: one popup for adding and editing ──
+  const REWARD_ICONS = {
+    food: "🥐 🧋 ☕ 🍕 🍣 🍔 🍰 🍦 🍫 🍷", wellness: "💆 🛁 🚶 🧘 😴 💅 💇 🌿 🕯️ 🏊", shopping: "👟 👠 👕 👜 📚 🎧 📱 🪴 💄 🛍️",
+    fun: "🎬 🎮 🎤 🎳 🎨 🎵 🎟️ 🎲 ⚽ 📺", travel: "✈️ 🏖️ 🏔️ 🚆 🏨 🎡 🗺️ ⛺ 🚲 🏛️", other: "🎁 ⭐ 🎉 💶 🏆 💛 🐶 🔑 🧩 📸",
+  };
+  let editingReward = null;   // { id, name, category, auto }; id is null for a new one
+  let rewardRates = null;     // from the server: see DEFAULT_REWARD_RATES in app.py
+  const num = id => Math.max(0, parseFloat($(id).value) || 0);
+  const euro = n => "€" + (n % 1 ? n.toFixed(2) : n);
+  const fairPrice = (euros, hours, r) => Math.max(0.5, Math.floor((euros + hours * r.free_hour) / r.euro_per_point * 2 + 0.5) / 2);
+
+  function openReward(id) {
+    const r = currentRewards.find(x => x.id === id);
+    editingReward = { id: r ? r.id : null, name: r ? r.name : "", category: r ? r.category || "other" : "food", auto: r ? !!r.auto_price : true };
+    $("rw-euros").value = r && r.euros || ""; $("rw-hours").value = r && r.hours || "";
+    $("rw-heading").textContent = r ? "Edit reward" : "New reward";
+    $("rw-emoji").value = r ? r.emoji || "" : ""; $("rw-name").value = r ? r.name : ""; $("rw-cost").value = r ? r.cost : 10;
+    $("rw-notif").checked = !r || r.notif_enabled !== false; $("rw-pw").checked = !!(r && r.show_password);
+    $("rw-notif-title").value = r ? r.notif_title || "" : ""; $("rw-notif-body").value = r ? r.notif_body || "" : "";
+    $("rw-more").open = false; $("rw-del").style.display = r ? "" : "none"; $("rw-save").textContent = r ? "Save" : "Add";
+    drawReward();
+    $("reward-modal").style.display = "flex"; $("rw-form").scrollTop = 0;
+    if (DESK.matches || !r) $("rw-name").focus();
   }
+  function closeReward() { $("reward-modal").style.display = "none"; editingReward = null; }
+
+  function drawReward() {
+    if (!editingReward) return;
+    const cats = rewardCategories.length ? rewardCategories : [{ id: "other", name: "Other", emoji: "🎁" }];
+    const cat = cats.find(c => c.id === editingReward.category) || cats[cats.length - 1];
+    $("rw-cats").innerHTML = cats.map(c => `<button type="button" class="ed-opt" data-cat="${c.id}" aria-pressed="${c === cat}">${c.emoji} ${escHtml(c.name)}</button>`).join("");
+    const icon = $("rw-emoji").value.trim();
+    $("rw-emoji").placeholder = cat.emoji;
+    $("rw-icons").innerHTML = (REWARD_ICONS[cat.id] || REWARD_ICONS.other).split(" ").map(e => `<button type="button" data-icon="${e}" aria-pressed="${e === icon}">${e}</button>`).join("");
+    const auto = editingReward.auto, euros = num("rw-euros"), hours = num("rw-hours");
+    $("rw-mode").innerHTML = [[1, "Work it out for me"], [0, "Set it myself"]].map(([v, n]) => `<button type="button" class="ed-opt" data-auto="${v}" aria-pressed="${!!v === auto}">${n}</button>`).join("");
+    $("rw-calc").style.display = auto ? "" : "none"; $("rw-manual").style.display = auto ? "none" : "";
+    $("rw-cost").disabled = auto;
+    if (auto) {
+      const ready = euros + hours > 0, pts = ready ? fairPrice(euros, hours, rewardRates) : 0, days = pts / rewardRates.daily_goal;
+      if (ready) $("rw-cost").value = pts;
+      $("rw-price").innerHTML = ready
+        ? `<b>${fmt(pts)} pts</b>About ${days < 1 ? "one day or less" : fmt(days) + (fmt(days) === "1" ? " day" : " days")} at your daily goal. 1 pt is worth ${euro(Math.round(rewardRates.euro_per_point * 100) / 100)}${hours ? ` and a free hour ${euro(rewardRates.free_hour)}` : ""}.`
+        : "Enter the money, the time, or both. For something free, just the time.";
+    }
+    const cost = parseFloat($("rw-cost").value);
+    $("rw-hint").textContent = !(cost >= 0) ? "" : cost <= currentBalance ? `You have ${fmt(currentBalance)}, enough for it` : `You have ${fmt(currentBalance)}, ${fmt(cost - currentBalance)} to go`;
+    $("rw-notif-fields").style.display = $("rw-notif").checked ? "" : "none";
+  }
+
+  async function sendReward(url, method, body) {
+    try {
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+      if (!res.ok) return false;
+      currentRewards = (await res.json()).rewards;
+    } catch (e) { return false; }
+    return true;
+  }
+  function refreshRewards() { renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore); }
+
+  async function saveReward(e) {
+    e.preventDefault();
+    const name = $("rw-name").value.trim(), old = editingReward;
+    if (!name) { $("rw-name").value = ""; $("rw-form").reportValidity(); return; }
+    if (old.auto && !(num("rw-euros") + num("rw-hours") > 0)) { $("rw-euros").focus(); showToast("Enter what it costs or how long it takes"); return; }
+    $("rw-save").disabled = true;
+    const ok = await sendReward(old.id ? `/api/rewards/${encodeURIComponent(old.id)}` : "/api/rewards", old.id ? "PATCH" : "POST", {
+      name, cost: parseFloat($("rw-cost").value), auto_price: old.auto, euros: num("rw-euros"), hours: num("rw-hours"), category: old.category, emoji: $("rw-emoji").value.trim(),
+      show_password: $("rw-pw").checked, notif_enabled: $("rw-notif").checked,
+      notif_title: $("rw-notif-title").value.trim(), notif_body: $("rw-notif-body").value.trim(),
+    });
+    $("rw-save").disabled = false;
+    if (!ok) { showToast("Couldn't save it. Try again."); return; }
+    if (old.id && pinnedRewardName === old.name) { pinnedRewardName = name; localStorage.setItem("pinnedReward", name); }
+    closeReward(); refreshRewards();
+    showToast(old.id ? "Reward saved" : `${name} added to your shop`);
+  }
+
+  function deleteReward() {
+    const { id, name } = editingReward;
+    showConfirm("Delete reward?", `"${name}" will disappear from your shop. Past redemptions stay in your History.`, async () => {
+      if (!await sendReward(`/api/rewards/${encodeURIComponent(id)}`, "DELETE")) { showToast("Couldn't delete it. Try again."); return; }
+      if (pinnedRewardName === name) { pinnedRewardName = null; localStorage.removeItem("pinnedReward"); }
+      closeReward(); refreshRewards(); showToast(`${name} deleted`);
+    });
+  }
+
+  document.getElementById("rw-form").addEventListener("click", e => {
+    const b = e.target.closest("[data-cat], [data-icon], [data-auto]"); if (!b) return;
+    if (b.dataset.auto) editingReward.auto = b.dataset.auto === "1";
+    else if (b.dataset.cat) editingReward.category = b.dataset.cat; else $("rw-emoji").value = b.dataset.icon;
+    drawReward();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !editingReward) return;
+    if (document.getElementById("confirm-modal").style.display === "flex") confirmCancel(); else closeReward();
+  });
 
   let urgeCallback = null;
   let urgeTimeout  = null;
@@ -1917,7 +2048,7 @@
   }
 
   async function redeem(rewardId, rewardName, cost, el) {
-    if (editMode || currentBalance < cost) return;
+    if (currentBalance < cost) return;
     playSoftClick();
     const isBreak = currentRewards.find(r => r.id === rewardId)?.unlock_minutes > 0;
     showConfirm(`Redeem reward?`, `"${rewardName}" costs ${cost} pts. Balance after: ${(currentBalance - cost).toFixed(1)} pts.`, () => {
@@ -1967,64 +2098,6 @@
     if (maxBreaks == null || !hasBreaks) { chip.style.display = "none"; return; }
     chip.style.display = "";
     chip.textContent = `☕ ${breaksToday ?? 0}/${maxBreaks} breaks`;
-  }
-
-  function toggleEdit()  { editMode = true;  renderRewards(); }
-  function cancelEdit()  { editMode = false; renderRewards(); }
-
-  function toggleNotifFields(cb) {
-    cb.closest(".notif-section").querySelector(".notif-fields").style.display = cb.checked ? "" : "none";
-  }
-
-  function addRewardRow() {
-    const list = document.getElementById("rewards-list");
-    const row = document.createElement("div");
-    row.className = "reward-edit-row"; row.dataset.id = "";
-    row.innerHTML = `
-      <div class="reward-edit-main">
-        <input class="input-emoji" placeholder="🎁" title="Emoji" style="width:44px;text-align:center" />
-        <input class="input-name" placeholder="Reward name" />
-        <input class="input-cost" type="number" min="0" step="0.5" value="10" title="Cost (pts)" />
-        <input class="input-mins" type="number" min="0" step="1" value="0" title="Break duration (minutes, 0 = no break)" />
-        <button class="btn btn-danger" style="padding:6px 10px;flex-shrink:0" onclick="removeRewardRow(this)">✕</button>
-      </div>
-      <div class="notif-section">
-        <label class="notif-toggle-row">Category ${categorySelect("food")}</label>
-        <label class="notif-toggle-row">
-          <input type="checkbox" class="input-show-pw" />
-          Show special reward password on redeem
-        </label>
-        <label class="notif-toggle-row">
-          <input type="checkbox" class="input-notif-enabled" checked onchange="toggleNotifFields(this)" />
-          Send notification on redeem
-        </label>
-        <div class="notif-fields">
-          <div><label>Notification title <span style="color:var(--muted);font-size:0.68rem">(leave blank for default)</span></label><input class="input-notif-title" placeholder="🎁 Reward name" /></div>
-          <div><label>Notification body <span style="color:var(--muted);font-size:0.68rem">(leave blank for default)</span></label><input class="input-notif-body" placeholder="Reward redeemed! 🎉" /></div>
-        </div>
-      </div>`;
-    list.appendChild(row);
-  }
-  function removeRewardRow(btn) { btn.closest(".reward-edit-row").remove(); }
-
-  async function saveRewards() {
-    const rows = document.querySelectorAll("#rewards-list .reward-edit-row");
-    const rewards = Array.from(rows).map(row => ({
-      id: row.dataset.id || "",
-      name: row.querySelector(".input-name").value.trim(),
-      cost: parseFloat(row.querySelector(".input-cost").value) || 1,
-      unlock_minutes: parseInt(row.querySelector(".input-mins").value) || 0,
-      category: row.querySelector(".input-category")?.value || "other",
-      emoji: row.querySelector(".input-emoji")?.value.trim() || "",
-      show_password: row.querySelector(".input-show-pw")?.checked ?? false,
-      notif_enabled: row.querySelector(".input-notif-enabled")?.checked ?? true,
-      notif_title:   row.querySelector(".input-notif-title")?.value.trim() || "",
-      notif_body:    row.querySelector(".input-notif-body")?.value.trim()  || "",
-    })).filter(r => r.name);
-    const res = await fetch("/api/rewards", { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({rewards}) });
-    if (!res.ok) { showToast("Failed to save"); return; }
-    currentRewards = (await res.json()).rewards;
-    editMode = false; renderRewards(); renderNextReward(); if (lastScore) renderCoach(lastScore); showToast("Rewards saved!");
   }
 
   // ── Punishments ────────────────────────────────────────────────────────────
@@ -2226,6 +2299,8 @@
     renderFocusScores(data.focus_names || {}, s);
     renderForfeitScores(data.forfeit_goals || [], s.forfeit_goal ?? 2.0);
     document.getElementById("cfg-goal").value          = data.daily_goal        ?? 8;
+    Object.entries(RATE_FIELDS).forEach(([id, k]) => { $(id).value = data.reward_rates[k]; });
+    drawRates();
     document.getElementById("cfg-cap").value           = data.balance_cap       ?? 0;
     document.getElementById("cfg-multiplier").value    = data.active_multiplier ?? 1;
     document.getElementById("cfg-max-breaks").value    = data.max_breaks_per_day ?? 3;
@@ -2238,6 +2313,17 @@
     document.getElementById("cfg-mood-fine").value     = mm.fine     ?? 1.25;
     document.getElementById("cfg-mood-bad").value      = mm.bad      ?? 1.35;
     document.getElementById("cfg-mood-terrible").value = mm.terrible ?? 1.5;
+  }
+
+  // ── Fair reward prices ──
+  const RATE_FIELDS = { "cfg-pay": "hourly_pay", "cfg-effort": "goal_hours", "cfg-treat": "treat_percent", "cfg-free": "free_hour" };
+  const readRates = () => Object.fromEntries(Object.entries(RATE_FIELDS).map(([id, k]) => [k, parseFloat($(id).value)]));
+  function drawRates() {
+    const r = readRates(), goal = parseFloat($("cfg-goal").value) || 8, day = r.hourly_pay * r.goal_hours * r.treat_percent / 100;
+    r.euro_per_point = day / goal;
+    $("rates-out").innerHTML = day > 0 && r.free_hour >= 0
+      ? `<b>1 pt = ${euro(Math.round(r.euro_per_point * 100) / 100)}</b>A €50 buy costs ${fmt(fairPrice(50, 0, r))} pts and a free 2-hour movie ${fmt(fairPrice(0, 2, r))} pts. Reaching your goal of ${fmt(goal)} pts every day would pay for up to ${euro(Math.round(day * 30))} of treats a month.`
+      : "Fill in all four numbers.";
   }
 
   async function saveConfig() {
@@ -2258,6 +2344,7 @@
     const payload = {
       scoring,
       daily_goal:         parseFloat(document.getElementById("cfg-goal").value)       || 8,
+      reward_rates:       readRates(),
       balance_cap:        parseFloat(document.getElementById("cfg-cap").value)        || 0,
       active_multiplier:  parseFloat(document.getElementById("cfg-multiplier").value) || 1,
       max_breaks_per_day: parseInt(document.getElementById("cfg-max-breaks").value)   || 3,
@@ -2277,7 +2364,7 @@
       },
     };
     const res = await fetch("/api/config", { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
-    if (res.ok) showToast("Settings saved!"); else showToast("Failed to save");
+    if (res.ok) { showToast("Settings saved!"); loadRewards(); } else showToast("Failed to save");
   }
 
   // ── Pending tasks ──────────────────────────────────────────────────────────
@@ -2478,6 +2565,7 @@ if (t.time) meta.push("🕑 " + t.time);
     if (!t) return;
     if (!pending.can_write) { askReconnect(); return; }
     editing = { task: t, priority: t.priority || 0, tags: [...t.tags], created: [] };
+    tagMenu.open = false;
     $("ed-title").value = t.title; $("ed-day").value = t.due_date; $("ed-time").value = t.time;
     $("ed-notes").value = t.content; $("ed-find").value = "";
     $("ed-notes-wrap").style.display = t.has_notes ? "" : "none";
@@ -2497,25 +2585,68 @@ if (t.time) meta.push("🕑 " + t.time);
     $("ed-quick").innerHTML = quick.map(([n, d]) => opt(`data-day="${d}"`, d === day, n)).join("");
     $("ed-prio").innerHTML = PRIORITIES.map(([v, n, c]) => opt(`data-prio="${v}"`, v === editing.priority, (c ? dot(c) : "") + n + (v === 5 ? ` <b>+${fmt(pending.points.high)}</b>` : ""))).join("");
 
-    const find = $("ed-find").value.trim().replace(/^#/, ""), low = find.toLowerCase();
-    const all = [...pending.tags, ...editing.created];
-    const shown = all.filter(t => !low || t.label.toLowerCase().includes(low)).sort((a, b) => hasTag(b.name) - hasTag(a.name));
-    $("ed-tags").innerHTML = shown.map(t => opt(`data-name="${escHtml(t.name)}"`, hasTag(t.name),
-        (t.color ? dot(t.color) : "") + escHtml(t.label) + (pending.points.tags[t.name] ? ` <b>+${fmt(pending.points.tags[t.name])}</b>` : ""))).join("") +
-      (find && !all.some(t => t.name.toLowerCase() === low) ? opt("data-create", false, `＋ Create “${escHtml(find)}”`) : "");
-
+    drawTags();
     const pays = pending.points.base + (editing.priority === 5 ? pending.points.high : 0) + editing.tags.reduce((s, n) => s + (pending.points.tags[n] || 0), 0);
     $("ed-pays").textContent = `+${fmt(taskPoints({ score: pays }))} pts`;
   }
+
+  // ── Tags: chips for the chosen ones, dropdown to add more ──
+  let tagMenu = { open: false, at: 0, items: [] };
+  function drawTags() {
+    const all = [...pending.tags, ...editing.created];
+    const pts = n => pending.points.tags[n] ? `<b>+${fmt(pending.points.tags[n])}</b>` : "";
+    $("ed-chips").innerHTML = editing.tags.map(n => {
+      const t = all.find(x => x.name.toLowerCase() === n.toLowerCase()) || { label: n };
+      return `<span class="ed-chip">${t.color ? dot(t.color) : ""}${escHtml(t.label)}${pts(n)}<button type="button" data-drop="${escHtml(n)}" aria-label="Remove ${escHtml(t.label)}">×</button></span>`;
+    }).join("");
+    $("ed-find").placeholder = editing.tags.length ? "Add another" : "Add a tag";
+
+    const find = $("ed-find").value.trim().replace(/^#/, ""), low = find.toLowerCase();
+    tagMenu.items = all.filter(t => !hasTag(t.name) && t.label.toLowerCase().includes(low));
+    if (find && !all.some(t => t.name.toLowerCase() === low)) tagMenu.items.push({ create: true, label: find });
+    tagMenu.at = Math.max(0, Math.min(tagMenu.at, tagMenu.items.length - 1));
+    $("ed-menu").innerHTML = tagMenu.items.map((t, i) => `<div class="ed-item" role="option" id="ed-item-${i}" data-i="${i}" aria-selected="${i === tagMenu.at}">${
+      t.create ? `＋ Create “${escHtml(t.label)}”` : dot(t.color) + escHtml(t.label) + pts(t.name)}</div>`).join("")
+      || `<div class="ed-item none">${find ? "Already added" : "No more tags. Type to create one"}</div>`;
+    $("ed-menu").style.display = tagMenu.open ? "" : "none";
+    $("ed-find").setAttribute("aria-expanded", tagMenu.open);
+    if (tagMenu.open && tagMenu.items.length) $("ed-find").setAttribute("aria-activedescendant", `ed-item-${tagMenu.at}`);
+    else $("ed-find").removeAttribute("aria-activedescendant");
+  }
+  function openTags(open) { tagMenu.open = open; tagMenu.at = 0; if (editing) drawTags(); }
+  function pickTag(i) {
+    const t = tagMenu.items[i]; if (!t) return;
+    if (t.create) createTag(); else { editing.tags.push(t.name); $("ed-find").value = ""; }
+    tagMenu.at = 0; drawEditor();
+    $("ed-menu").scrollTop = 0;
+  }
+  $("ed-field").addEventListener("click", e => {
+    const b = e.target.closest("[data-drop]");
+    if (b) { editing.tags = editing.tags.filter(n => n !== b.dataset.drop); drawEditor(); return; }
+    $("ed-find").focus(); if (!tagMenu.open) openTags(true);
+  });
+  $("ed-find").addEventListener("focus", () => openTags(true));
+  $("ed-find").addEventListener("blur", () => openTags(false));
+  $("ed-find").addEventListener("input", () => openTags(true));
+  $("ed-menu").addEventListener("mousedown", e => e.preventDefault());   // keep typing focus in the field
+  $("ed-menu").addEventListener("click", e => { const it = e.target.closest("[data-i]"); if (it) pickTag(Number(it.dataset.i)); });
+  $("ed-find").addEventListener("keydown", e => {
+    const n = tagMenu.items.length;
+    if (e.key === "Enter") { e.preventDefault(); if (tagMenu.open) pickTag(tagMenu.at); else openTags(true); }
+    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && n) {
+      e.preventDefault();
+      if (!tagMenu.open) return openTags(true);
+      tagMenu.at = (tagMenu.at + (e.key === "ArrowDown" ? 1 : n - 1)) % n; drawTags();
+      $(`ed-item-${tagMenu.at}`).scrollIntoView({ block: "nearest" });
+    }
+    else if (e.key === "Backspace" && !e.target.value && editing.tags.length) { editing.tags.pop(); drawEditor(); }
+    else if (e.key === "Escape" && tagMenu.open) { e.stopPropagation(); openTags(false); }   // first Esc closes only the list
+  });
 
   $("ed-form").addEventListener("click", e => {
     const b = e.target.closest(".ed-opt"); if (!b) return;
     if (b.dataset.day !== undefined) $("ed-day").value = b.dataset.day;
     else if (b.dataset.prio) editing.priority = Number(b.dataset.prio);
-    else if (b.dataset.name) {
-      const n = b.dataset.name;
-      editing.tags = hasTag(n) ? editing.tags.filter(x => x.toLowerCase() !== n.toLowerCase()) : [...editing.tags, n];
-    } else createTag();
     drawEditor();
   });
   function createTag() {
@@ -2526,7 +2657,6 @@ if (t.time) meta.push("🕑 " + t.time);
     if (!hasTag(tag.name)) editing.tags.push(tag.name);
     $("ed-find").value = "";
   }
-  $("ed-find").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); createTag(); drawEditor(); } });
   $("edit-modal").addEventListener("mousedown", e => { if (e.target === e.currentTarget) closeEditor(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && editing) closeEditor(); });
 
