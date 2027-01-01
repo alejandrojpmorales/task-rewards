@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Task Rewards</title>
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -682,6 +682,35 @@
     .desk-only { display: none; }
     button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+    .unsaved { display: none; }
+    .unsaved.show { display: flex; align-items: center; gap: 8px; position: sticky; bottom: 0; z-index: 70; margin-top: 16px; background: var(--surface);
+      border: 1px solid var(--accent); border-radius: 14px; padding: 10px 12px 10px 16px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); font-size: 0.88rem; font-weight: 600; }
+    .unsaved span { flex: 1; }
+    #tab-settings.unsaved-dot .ti { position: relative; }
+    #tab-settings.unsaved-dot .ti::after { content: ""; position: absolute; top: -2px; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+
+    /* ── Phone and tablet: menu at the bottom, finger-sized targets ── */
+    @media (max-width: 1099.98px) {
+      body { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+      .signed-in > .tab-bar { position: fixed; z-index: 80; left: 0; right: 0; bottom: 0; margin: 0; gap: 2px; justify-content: center; border-width: 1px 0 0; border-radius: 0;
+        padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+      .signed-in > .tab-bar .tab-btn { flex: 1 1 0; min-width: 0; max-width: 120px; min-height: 50px; padding: 5px 0; font-size: 0.7rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+      .signed-in > .tab-bar .ti { font-size: 1.2rem; line-height: 1.2; }
+      .signed-in > .tab-bar .tab-btn.active { color: var(--accent); font-weight: 600; }
+      .tab-bar .desk-only { display: inline; }
+      .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+      .unsaved.show { position: fixed; left: 12px; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom)); }
+      #panel-settings { padding-bottom: 64px; }
+
+      .app button.btn, .next-reward-pick, .tk-list, .cfg-input { min-height: 40px; }
+      .tk-check { width: 24px; height: 24px; }
+      .tk-row { padding-top: 12px; padding-bottom: 12px; }
+      .tk-meta .tag { position: relative; padding: 4px 11px; }
+      .tk-meta .tag::after { content: ""; position: absolute; inset: -5px -3px -12px; }
+      .shop-pin { min-width: 40px; min-height: 44px; }
+      #panel-rewards summary { padding: 12px 0; }
+    }
+
     /* ── Desktop app: nav · lists · tasks · rewards ──────────────── */
     @media (min-width: 1100px) {
       body { padding: 0; height: 100vh; overflow: hidden; }
@@ -1334,6 +1363,8 @@
     </div>
     <div id="sf-password-status" style="font-size:0.78rem;color:var(--muted);margin-top:10px;text-align:center"></div>
   </div>
+  <div class="unsaved" id="unsaved" role="status"><span>Unsaved changes</span>
+    <button class="btn" onclick="discardConfig()">Discard</button><button class="btn btn-primary" onclick="saveConfig()">Save</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1689,11 +1720,15 @@
   }
 
   // Refresh by itself: every 5 minutes and when you come back to the tab
-  setInterval(() => { if (!document.hidden) loadScore(); }, 5 * 60 * 1000);
-  let lastVisibleLoad = Date.now();
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - lastVisibleLoad > 60 * 1000) { lastVisibleLoad = Date.now(); loadScore(); }
-  });
+  let lastRefresh = Date.now();
+  function refreshAll(after) {
+    if (document.hidden || Date.now() - lastRefresh < after) return;
+    lastRefresh = Date.now(); loadScore();
+    if (pendingLoaded && !editing) loadPending(true);
+  }
+  setInterval(() => refreshAll(0), 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => refreshAll(30 * 1000));
+  window.addEventListener("focus", () => refreshAll(30 * 1000));
 
   // ── Demo helpers ───────────────────────────────────────────────────────────
   async function demoComplete() {
@@ -2198,10 +2233,14 @@
   function setMini(v) { const el = document.getElementById("balance-mini"); if (el) el.textContent = v; }
 
   function switchTab(tab) {
+    if (configEdits && tab !== "settings" && document.getElementById("tab-settings").classList.contains("active")) showToast("Your settings changes aren't saved yet");
     ["today","rewards","tasks","habits","history","settings"].forEach(t => {
       document.getElementById(`panel-${t}`).style.display = t === tab ? "" : "none";
-      document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+      const b = document.getElementById(`tab-${t}`);
+      b.classList.toggle("active", t === tab);
+      if (t === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    window.scrollTo(0, 0);   // each section opens at its top
     if (tab === "tasks")   loadPending();
     if (tab === "habits")  loadHabitsMap();
     if (tab === "history") loadHistory();
@@ -2279,9 +2318,24 @@
     return result;
   }
 
+  // Edits stay in the form until you save or discard them, even if you visit another section
+  let configEdits = 0;
+  function markConfig(n) {
+    configEdits = n;
+    document.getElementById("unsaved").classList.toggle("show", n > 0);
+    document.getElementById("tab-settings").classList.toggle("unsaved-dot", n > 0);
+  }
+  document.getElementById("panel-settings").addEventListener("input", e => {
+    if (!/^(fx|sf)-/.test(e.target.id)) markConfig(configEdits + 1);   // sound and password save on their own
+  });
+  window.addEventListener("beforeunload", e => { if (configEdits) e.preventDefault(); });
+  function discardConfig() { markConfig(0); loadConfig(); }
+
   async function loadConfig() {
+    if (configEdits) return;
     const res = await fetch("/api/config"); if (!res.ok) return;
     const data = await res.json(); const s = data.scoring;
+    if (configEdits) return;   // you started typing while it loaded
     document.getElementById("cfg-base").value          = s.base_task     ?? 1.0;
     document.getElementById("cfg-priority").value      = s.priority_high ?? 0.5;
     document.getElementById("cfg-frog").value          = s.tag_frog      ?? 0.8;
@@ -2363,8 +2417,11 @@
         terrible: parseFloat(document.getElementById("cfg-mood-terrible").value) || 1.5,
       },
     };
-    const res = await fetch("/api/config", { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) });
-    if (res.ok) { showToast("Settings saved!"); loadRewards(); } else showToast("Failed to save");
+    const edits = configEdits;
+    const res = await fetch("/api/config", { method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload) }).catch(() => null);
+    if (!res || !res.ok) { showToast("Couldn't save your settings. Try again"); return; }
+    if (configEdits === edits) markConfig(0);   // anything typed meanwhile is still unsaved
+    showToast("Settings saved!"); loadRewards();
   }
 
   // ── Pending tasks ──────────────────────────────────────────────────────────
@@ -2372,13 +2429,20 @@
   let currentList = localStorage.getItem("taskList") || "today";
   const SMART_LISTS = { today: ["☀️", "Today"], week: ["🗓️", "Next 7 days"], all: ["📥", "All tasks"] };
 
-  async function loadPending() {
+  // Tasks you just checked off: TickTick can still list them for a moment.
+  // The date is part of the key because a repeating task keeps its id and moves to its next date.
+  const justDone = new Map(), doneKey = t => t.id + "|" + (t.due_date || "");
+  let pendingLoad = 0;
+  async function loadPending(quiet = false) {
+    const load = ++pendingLoad;
     const btn = document.getElementById("pending-btn"); const icon = document.getElementById("pending-icon");
     btn.disabled = true; icon.classList.add("spin");
     try {
       const res = await fetch("/api/pending"); const data = await res.json();
       if (data.error === "reconnect") { askReconnect(); throw new Error("TickTick needs to be reconnected"); }
       if (!res.ok) throw new Error(data.error || "Failed");
+      if (load !== pendingLoad || (quiet && editing)) return;   // a newer load is on its way, or you are editing
+      data.tasks = data.tasks.filter(t => !(Date.now() - justDone.get(doneKey(t)) < 60 * 1000));
       pending = data; pendingLoaded = true;
       if (!SMART_LISTS[currentList] && !data.lists.some(l => l.id === currentList) && !currentTag()) currentList = "today";
       document.getElementById("tk-note").style.display = data.can_write ? "none" : "";
@@ -2386,8 +2450,8 @@
       renderWorkspace();
     } catch(err) {
       if (!pendingLoaded) document.getElementById("pending-list").innerHTML = `<div class="empty-state"><p>Couldn't load your tasks: ${escHtml(err.message)}</p></div>`;
-      else showToast("Couldn't refresh your tasks");
-    } finally { btn.disabled = false; icon.classList.remove("spin"); }
+      else if (!quiet) showToast("Couldn't refresh your tasks");
+    } finally { if (load === pendingLoad) { btn.disabled = false; icon.classList.remove("spin"); } }
   }
 
   function askReconnect() {
@@ -2529,12 +2593,14 @@ if (t.time) meta.push("🕑 " + t.time);
   async function completeTask(id, row) {
     const t = pending.tasks.find(x => x.id === id);
     if (!t || row.classList.contains("done")) return;
-    row.classList.add("done"); fx("tap");
+    row.classList.add("done"); fx("tap"); justDone.set(doneKey(t), Date.now());
     if (!await postJson("/api/tasks/complete", { project_id: t.project_id, task_id: t.id })) {
-      row.classList.remove("done"); showToast("Couldn't complete it in TickTick. Try again."); return;
+      justDone.delete(doneKey(t)); row.classList.remove("done"); showToast("Couldn't complete it in TickTick. Try again.");
+      if (!row.isConnected) loadPending(true);
+      return;
     }
     row.classList.add("going");
-    pending.tasks = pending.tasks.filter(x => x !== t);
+    pending.tasks = pending.tasks.filter(x => doneKey(x) !== doneKey(t));
     // One refresh for several quick check-offs; TickTick can take a moment to report them
     clearTimeout(scoreTimer);
     scoreTimer = setTimeout(async () => {
