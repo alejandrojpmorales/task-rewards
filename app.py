@@ -1,9 +1,11 @@
 import os
+import re
 import json
 import uuid
 import base64
 import random
 import string
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -28,6 +30,20 @@ def game_today() -> str:
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, template_folder=os.path.join(_ROOT, "templates"))
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-in-production")
+# Stay signed in: without a lifetime the cookie dies when the browser closes,
+# which on phones is all the time. Every visit renews it.
+app.config.update(
+    PERMANENT_SESSION_LIFETIME=timedelta(days=365),
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL_ENV")),
+)
+
+
+@app.before_request
+def keep_signed_in():
+    """Also upgrades cookies issued before sessions were made permanent."""
+    if "access_token" in session and not session.permanent:
+        session.permanent = True
 
 CLIENT_ID = os.environ.get("TICKTICK_CLIENT_ID")
 CLIENT_SECRET = os.environ.get("TICKTICK_CLIENT_SECRET")
@@ -907,6 +923,25 @@ def auth_headers():
     return {"Authorization": f"Bearer {session.get('access_token')}"}
 
 
+def token_rejected(errors: list) -> bool:
+    """True when TickTick no longer accepts the token, so the user must reconnect."""
+    return any(" 401" in (e or "") for e in errors)
+
+
+def local_date(stamp: str) -> str:
+    """Calendar day of a TickTick timestamp. They come in UTC, so an all-day task
+    for the 2nd reads "…-01T23:00:00+0000" and must be converted first."""
+    if not stamp:
+        return ""
+    try:
+        return datetime.strptime(stamp.replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z").astimezone(_CET).date().isoformat()
+    except ValueError:
+        try:
+            return datetime.strptime(stamp.replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S.%f%z").astimezone(_CET).date().isoformat()
+        except ValueError:
+            return stamp[:10]
+
+
 def get_basic_auth():
     creds = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
     return f"Basic {creds}"
@@ -998,61 +1033,61 @@ def estimate_task_hours(task: dict) -> tuple:
     return 0.0, 1.0   # no tag → ≤ 1 h
 
 
+def pending_entry(task: dict, project: dict, scoring: dict) -> dict:
+    score, breakdown = task_score(task, scoring)
+    due, start = task.get("dueDate") or "", task.get("startDate") or ""
+    today = game_today()
+    due_date = local_date(due or start)
+    is_calendar = bool(start and due and start != due and local_date(start) == today)
+    h_min, h_max = estimate_task_hours(task)
+    return {
+        "id": task.get("id"),
+        "title": task.get("title") or "Untitled",
+        "project": project.get("name", ""),
+        "project_id": project.get("id"),
+        "priority": task.get("priority", 0),
+        "tags": task.get("tags") or [],
+        "score": score,
+        "breakdown": breakdown,
+        "dueDate": due,
+        "startDate": start,
+        "due_date": due_date,
+        "all_day": bool(task.get("isAllDay", True)),
+        "is_today": due_date == today or is_calendar,
+        "is_calendar": is_calendar,
+        "hours_min": h_min,
+        "hours_max": h_max,
+    }
+
+
 def fetch_pending_tasks(headers, scoring=None):
-    """Return all active tasks across all projects with estimated scores."""
+    """Return (active tasks with estimated scores, their lists, error)."""
     if session.get("demo"):
-        out = []
-        for t in DEMO_PENDING:
-            score, breakdown = task_score(t, scoring)
-            h_min, h_max = estimate_task_hours(t)
-            out.append({**t, "score": score, "breakdown": breakdown, "dueDate": "",
-                        "startDate": "", "is_today": t.get("is_today", False),
-                        "is_calendar": False, "hours_min": h_min, "hours_max": h_max})
-        return sorted(out, key=lambda t: t["score"], reverse=True), None
-    projects_resp = requests.get(f"{BASE_URL}/project", headers=headers)
-    if not projects_resp.ok:
-        return None, f"projects failed {projects_resp.status_code}"
-    projects = projects_resp.json()
-    if not isinstance(projects, list):
-        return [], None
-
-    today_str = game_today()
-    results = []
-    for project in projects:
-        pid = project.get("id")
-        pname = project.get("name", "")
-        resp = requests.get(f"{BASE_URL}/project/{pid}/data", headers=headers)
+        groups = demo_pending_groups()
+    else:
+        resp = requests.get(f"{BASE_URL}/project", headers=headers)
         if not resp.ok:
-            continue
+            return None, None, f"projects failed {resp.status_code}"
         data = resp.json()
-        tasks = data.get("tasks", []) if isinstance(data, dict) else []
-        for task in tasks:
-            if task.get("status", 0) != 0:
-                continue
-            score, breakdown = task_score(task, scoring)
-            due = task.get("dueDate") or ""
-            start = task.get("startDate") or ""
-            is_today = due[:10] == today_str if due else False
-            is_calendar = bool(start and due and start != due and start[:10] == today_str)
-            h_min, h_max = estimate_task_hours(task)
-            results.append({
-                "id": task.get("id"),
-                "title": task.get("title", "Untitled"),
-                "project": pname,
-                "priority": task.get("priority", 0),
-                "tags": task.get("tags") or [],
-                "score": score,
-                "breakdown": breakdown,
-                "dueDate": due,
-                "startDate": start,
-                "is_today": is_today or is_calendar,
-                "is_calendar": is_calendar,
-                "hours_min": h_min,
-                "hours_max": h_max,
-            })
+        projects = [p for p in data if not p.get("closed") and p.get("kind") != "NOTE"] \
+            if isinstance(data, list) else []
+        # The Inbox is not in the project list
+        if not any(str(p.get("id", "")).startswith("inbox") for p in projects):
+            projects.insert(0, {"id": "inbox", "name": "Inbox"})
 
+        def load(project):
+            r = requests.get(f"{BASE_URL}/project/{project['id']}/data", headers=headers)
+            d = r.json() if r.ok else None
+            return project, (d.get("tasks") or []) if isinstance(d, dict) else None
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            groups = [(p, t) for p, t in pool.map(load, projects) if t is not None]
+
+    results = [pending_entry(t, p, scoring) for p, tasks in groups for t in tasks
+               if t.get("status", 0) == 0]
     results.sort(key=lambda t: t["score"], reverse=True)
-    return results, None
+    lists = [{"id": p["id"], "name": p.get("name", ""), "color": p.get("color") or ""} for p, _ in groups]
+    return results, lists, None
 
 
 # ---------------------------------------------------------------------------
@@ -1071,13 +1106,38 @@ DEMO_EXTRA_TASKS = [
     {"title": "Send the invoice", "priority": 5, "tags": ["2⏱️"]},
     {"title": "Prepare Monday's call", "priority": 0, "tags": ["2⏱️"]},
 ]
-DEMO_PENDING = [
-    {"id": "demo-p1", "title": "Review the Peru creative pack", "project": "UNICEF", "priority": 5, "tags": ["🐸", "4⏱️"], "is_today": True},
-    {"id": "demo-p2", "title": "Call the bank", "project": "Personal", "priority": 0, "tags": [], "is_today": True},
-    {"id": "demo-p3", "title": "Global Shapers meeting notes", "project": "Shapers", "priority": 0, "tags": ["2⏱️"], "is_today": True},
-    {"id": "demo-p4", "title": "Paint study: portrait eyes", "project": "Creative", "priority": 0, "tags": ["2⏱️"]},
-    {"id": "demo-p5", "title": "Gym session", "project": "Health", "priority": 5, "tags": []},
+DEMO_PROJECTS = [
+    {"id": "inbox", "name": "Inbox"},
+    {"id": "demo-unicef", "name": "UNICEF", "color": "#4a90d9"},
+    {"id": "demo-personal", "name": "Personal", "color": "#e0a030"},
+    {"id": "demo-creative", "name": "Creative", "color": "#b565c9"},
+    {"id": "demo-health", "name": "Health", "color": "#3fa66b"},
 ]
+# "day" is the due day relative to today (None = no date)
+DEMO_PENDING = [
+    {"id": "demo-p1", "title": "Review the Peru creative pack", "project": "demo-unicef", "priority": 5, "tags": ["🐸", "4⏱️"], "day": 0},
+    {"id": "demo-p2", "title": "Call the bank", "project": "demo-personal", "priority": 3, "tags": [], "day": -1},
+    {"id": "demo-p3", "title": "Global Shapers meeting notes", "project": "inbox", "priority": 1, "tags": ["2⏱️"], "day": 0},
+    {"id": "demo-p6", "title": "Buy oat milk and fruit", "project": "demo-personal", "priority": 0, "tags": [], "day": 0},
+    {"id": "demo-p4", "title": "Paint study: portrait eyes", "project": "demo-creative", "priority": 0, "tags": ["2⏱️"], "day": 1},
+    {"id": "demo-p5", "title": "Gym session", "project": "demo-health", "priority": 5, "tags": [], "day": 3},
+    {"id": "demo-p7", "title": "Sort holiday photos", "project": "demo-creative", "priority": 0, "tags": ["2⏱️"], "day": None},
+]
+
+
+def demo_pending_groups() -> list:
+    done = {t["id"] for t in _demo_extra()}
+    added = kv_get("demo_added")
+    groups = {p["id"]: (p, []) for p in DEMO_PROJECTS}
+    for t in DEMO_PENDING + (added if isinstance(added, list) else []):
+        if t["id"] in done:
+            continue
+        due = ""
+        if t["day"] is not None:
+            d = date.fromisoformat(game_today()) + timedelta(days=t["day"])
+            due = datetime(d.year, d.month, d.day, tzinfo=_CET).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+0000")
+        groups[t["project"]][1].append({**t, "dueDate": due, "startDate": due, "isAllDay": True})
+    return list(groups.values())
 
 
 def _demo_extra() -> list:
@@ -1208,6 +1268,7 @@ def demo_reset():
     if not session.get("demo"):
         return jsonify({"error": "demo_only"}), 403
     kv_set(f"demo_extra:{game_today()}", [])
+    kv_set("demo_added", [])
     kv_set(f"state:{game_today()}", {"date": game_today(), "tasks": [], "habits": [], "focuses": [], "forfeits": []})
     seed_demo_wallet()
     return jsonify({"ok": True})
@@ -1245,6 +1306,27 @@ self.addEventListener('notificationclick', e => {
                              "Cache-Control": "no-cache"})
 
 
+APP_ICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#5b54d6"/><path d="M256 112l43 92 101 12-75 69 20 99-89-50-89 50 20-99-75-69 101-12z" fill="#fff"/></svg>"""
+
+
+@app.route("/icon.svg")
+def app_icon():
+    return app.response_class(APP_ICON, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.route("/manifest.webmanifest")
+def manifest():
+    """Lets the browser install the page as an app, on desktop and phone."""
+    resp = jsonify({
+        "id": "/", "name": "Task Rewards", "short_name": "Rewards", "start_url": "/", "scope": "/",
+        "display": "standalone", "background_color": "#f6f5f2", "theme_color": "#f6f5f2",
+        "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": p}
+                  for p in ("any", "maskable")],
+    })
+    resp.mimetype = "application/manifest+json"
+    return resp
+
+
 @app.route("/login")
 def login():
     auth_url = (
@@ -1252,7 +1334,7 @@ def login():
         f"?client_id={CLIENT_ID}"
         "&response_type=code"
         f"&redirect_uri={REDIRECT_URI}"
-        "&scope=tasks:read"
+        "&scope=tasks:read%20tasks:write"
     )
     return redirect(auth_url)
 
@@ -1271,7 +1353,10 @@ def callback():
     if not resp.ok:
         return f"Token exchange failed: {resp.text}", 400
     data = resp.json()
+    session.pop("demo", None)
+    session.permanent = True
     session["access_token"] = data["access_token"]
+    session["can_write"] = "tasks:write" in (data.get("scope") or "tasks:write")
     if "refresh_token" in data:
         session["refresh_token"] = data["refresh_token"]
     return redirect("/")
@@ -1473,6 +1558,7 @@ def get_score():
         "inactivity_punished": inactivity_punished.get("applied", False),
         "inactivity_info": inactivity_punished,
         "errors": errors,
+        "needs_reconnect": token_rejected(errors),
     })
 
 
@@ -1485,8 +1571,10 @@ def get_pending():
     if "access_token" not in session:
         return jsonify({"error": "not_authenticated"}), 401
     wallet = load_wallet()
-    tasks, err = fetch_pending_tasks(auth_headers(), wallet.get("scoring", DEFAULT_SCORING))
+    tasks, lists, err = fetch_pending_tasks(auth_headers(), wallet.get("scoring", DEFAULT_SCORING))
     if err:
+        if token_rejected([err]):
+            return jsonify({"error": "reconnect"}), 401
         return jsonify({"error": err}), 502
 
     today_tasks = [t for t in tasks if t.get("is_today")]
@@ -1496,12 +1584,82 @@ def get_pending():
 
     return jsonify({
         "tasks": tasks,
+        "lists": lists,
+        "today": game_today(),
+        "can_write": can_write(),
         "count": len(tasks),
         "today_count": len(today_tasks),
         "hours_min": total_min,
         "hours_max": total_max,
         "calendar_count": calendar_count,
     })
+
+
+def can_write() -> bool:
+    """Connections made before tasks:write was requested can only read."""
+    return bool(session.get("demo") or session.get("can_write"))
+
+
+_TICKTICK_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def ticktick_write(path: str, payload=None):
+    """POST to TickTick. Returns (response, None) or (None, error response)."""
+    if not can_write():
+        return None, (jsonify({"error": "reconnect"}), 403)
+    try:
+        resp = requests.post(f"{BASE_URL}{path}", headers=auth_headers(), json=payload, timeout=15)
+    except requests.RequestException:
+        return None, (jsonify({"error": "ticktick_unreachable"}), 502)
+    if resp.status_code in (401, 403):
+        return None, (jsonify({"error": "reconnect"}), 403)
+    if not resp.ok:
+        return None, (jsonify({"error": f"ticktick_{resp.status_code}"}), 502)
+    return resp, None
+
+
+@app.route("/api/tasks/complete", methods=["POST"])
+def complete_task():
+    """Check a task off in TickTick. Points are credited by /api/score, which
+    reads TickTick's completed tasks, so nothing can be counted twice."""
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    pid, tid = str(data.get("project_id") or ""), str(data.get("task_id") or "")
+    if not (_TICKTICK_ID.fullmatch(pid) and _TICKTICK_ID.fullmatch(tid)):
+        return jsonify({"error": "invalid_task"}), 400
+    if session.get("demo"):
+        task = next((t for _, ts in demo_pending_groups() for t in ts if t["id"] == tid), None)
+        if task:
+            kv_set(f"demo_extra:{game_today()}", _demo_extra() + [
+                {k: task[k] for k in ("id", "title", "priority", "tags")}])
+        return jsonify({"ok": True})
+    _, err = ticktick_write(f"/project/{pid}/task/{tid}/complete")
+    return err or jsonify({"ok": True})
+
+
+@app.route("/api/tasks", methods=["POST"])
+def create_task():
+    if "access_token" not in session:
+        return jsonify({"error": "not_authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    title = str(data.get("title") or "").strip()[:500]
+    pid = str(data.get("project_id") or "inbox")
+    if not title or not _TICKTICK_ID.fullmatch(pid):
+        return jsonify({"error": "invalid_task"}), 400
+    if session.get("demo"):
+        added = kv_get("demo_added")
+        kv_set("demo_added", (added if isinstance(added, list) else []) + [
+            {"id": f"demo-n{uuid.uuid4().hex[:8]}", "title": title, "project": pid, "priority": 0,
+             "tags": [], "day": 0 if data.get("today") else None}])
+        return jsonify({"ok": True})
+    payload = {"title": title, "projectId": pid}
+    if data.get("today"):
+        d = date.fromisoformat(game_today())
+        stamp = datetime(d.year, d.month, d.day, tzinfo=_CET).strftime("%Y-%m-%dT%H:%M:%S%z")
+        payload.update(startDate=stamp, dueDate=stamp, isAllDay=True, timeZone=_CET.key)
+    _, err = ticktick_write("/task", payload)
+    return err or jsonify({"ok": True})
 
 
 @app.route("/api/config", methods=["GET"])

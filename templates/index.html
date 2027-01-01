@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Task Rewards</title>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#f6f5f2" />
   <style>
     :root {
       --bg: #0f0f14; --surface: #1a1a24; --surface2: #24243a; --border: #2e2e48;
@@ -565,10 +568,126 @@
     .reward-item.insufficient { opacity: 0.72; } .history-day.zero-row { opacity: 0.7; }
     .urge-sub { color: rgba(255,255,255,0.8); } .breathe-cycle, .urge-cancel { color: rgba(255,255,255,0.72); }
     .sf-password-display { background: var(--surface2); }
+    /* ── Tasks workspace (phone and desktop) ─────────────────────── */
+    .tk-lists { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+    .tk-list { display: flex; align-items: center; gap: 8px; flex-shrink: 0; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 99px; padding: 7px 13px; font: inherit; font-size: 0.82rem; color: var(--text); cursor: pointer; }
+    .tk-list.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tk-list .n { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tk-list.active .n { color: #fff; }
+    .tk-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .tk-sep { display: none; }
+    .tk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .tk-head h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
+    .tk-head .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .tk-head .icon-btn { margin-left: auto; }
+
+    .tk-track { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 13px 16px; margin-bottom: 12px; }
+    .tk-track-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 0.92rem; font-weight: 600; }
+    .tk-track-top span:last-child { font-size: 0.8rem; font-weight: 600; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tk-bar { position: relative; height: 12px; border-radius: 99px; background: var(--surface2); overflow: hidden; margin: 9px 0 8px; }
+    .tk-bar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 99px; transition: width .35s ease; }
+    .tk-bar .next { background: repeating-linear-gradient(-45deg, #e3c48f 0 5px, #f0dcb8 5px 10px); }
+    .tk-bar .have { background: var(--gold); }
+    .tk-track-msg { font-size: 0.82rem; color: var(--muted); min-height: 1.3em; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .tk-track-msg b { color: var(--text); }
+
+    .tk-add { display: flex; gap: 8px; margin-bottom: 8px; }
+    .tk-add input { flex: 1; min-width: 0; background: var(--surface2); border: 1px solid transparent; border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 0.9rem; color: var(--text); }
+    .tk-add input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
+    .tk-add input::placeholder { color: var(--muted); }
+    .tk-group { font-size: 0.78rem; font-weight: 700; margin: 16px 0 4px; display: flex; gap: 8px; }
+    .tk-group span { color: var(--muted); font-weight: 500; }
+    .tk-group.late { color: var(--red); }
+    .tk-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--border); border-radius: 8px; }
+    .tk-row:hover { background: var(--surface2); }
+    .tk-check { width: 20px; height: 20px; border-radius: 6px; border: 2px solid #a5a3ab; background: none; flex-shrink: 0; cursor: pointer; padding: 0;
+      display: grid; place-items: center; color: transparent; font-size: 0.75rem; line-height: 1; position: relative; }
+    .tk-check::after { content: ""; position: absolute; inset: -12px; }   /* finger-sized target */
+    .tk-check.p5 { border-color: var(--red); } .tk-check.p3 { border-color: #c78a1e; } .tk-check.p1 { border-color: #4a77d4; }
+    .tk-check:hover { background: rgba(91,84,214,0.12); }
+    .tk-row.done .tk-check { background: var(--green); border-color: var(--green); color: #fff; }
+    .tk-row.done .tk-name { text-decoration: line-through; color: var(--muted); }
+    .tk-row.going { opacity: 0; transition: opacity .35s ease .45s; }
+    .tk-main-col { flex: 1; min-width: 0; }
+    .tk-name { font-size: 0.92rem; overflow-wrap: anywhere; }
+    .tk-meta { font-size: 0.73rem; color: var(--muted); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+    .tk-meta .late { color: var(--red); }
+    .tk-pts { font-size: 0.82rem; font-weight: 700; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .tk-done summary { cursor: pointer; font-size: 0.78rem; font-weight: 700; margin: 20px 0 4px; }
+    .tk-done summary span { color: var(--muted); font-weight: 500; }
+    .tk-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.84rem; border: 1px solid var(--border); background: var(--surface);
+      border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+
+    .ready-box { margin-bottom: 14px; }
+    .ready-box h3 { font-size: 0.8rem; font-weight: 700; margin-bottom: 8px; }
+    .ready-box p { font-size: 0.82rem; color: var(--muted); }
+    .ready-item { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; font-size: 0.86rem; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; margin-bottom: 6px; cursor: pointer; }
+    .ready-item:hover { border-color: var(--gold); }
+    .ready-item .nm { flex: 1; min-width: 0; }
+    .ready-item b { color: var(--gold); font-size: 0.8rem; white-space: nowrap; }
+    .desk-only { display: none; }
+    button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ── Desktop app: nav · lists · tasks · rewards ──────────────── */
+    @media (min-width: 1100px) {
+      body { padding: 0; height: 100vh; overflow: hidden; }
+      .app.signed-in { max-width: none; height: 100vh; display: grid; grid-template-columns: 76px minmax(0, 1fr) 372px; grid-template-rows: auto minmax(0, 1fr) auto; }
+      .desk-only { display: inline; }
+      .signed-in > header { grid-area: 3 / 1; margin: 0; padding: 12px 6px; justify-content: center; }
+      .signed-in > header h1 { display: none; }
+      .signed-in > header .btn { background: none; border: none; font-size: 0.72rem; padding: 6px; text-align: center; }
+      .signed-in > .tab-bar { grid-area: 1 / 1 / 3 / 2; flex-direction: column; justify-content: flex-start; gap: 6px; background: none; border: none; border-radius: 0; padding: 16px 8px; margin: 0; }
+      .signed-in > .tab-bar .tab-btn { flex: none; padding: 9px 2px; font-size: 0.7rem; display: flex; flex-direction: column; align-items: center; gap: 3px; border-radius: 12px; }
+      .signed-in > .tab-bar .ti { font-size: 1.25rem; line-height: 1.2; }
+      .signed-in > .tab-bar .tab-btn.active { background: var(--surface); box-shadow: 0 0 0 1px var(--border); color: var(--accent); }
+      #tab-today { display: none; }
+      #tab-tasks { order: -1; }
+      .signed-in > .demo-bar { grid-area: 1 / 2 / 2 / 4; margin: 10px 14px 10px 0; }
+      .signed-in > .error-msg { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 90; background: #fdf0ee; }
+
+      #panel-rewards, #panel-habits, #panel-history, #panel-settings { grid-area: 2 / 2 / 4 / 3; overflow-y: auto; padding: 24px 28px 48px; background: var(--surface); border: solid var(--border); border-width: 0 1px; }
+      #panel-settings { columns: auto; }
+      .history-grid { grid-template-columns: minmax(0, 1fr); }
+
+      #panel-tasks { grid-area: 2 / 2 / 4 / 3; display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 0; background: var(--surface); border: solid var(--border); border-width: 0 1px; }
+      .tk-lists { flex-direction: column; gap: 2px; overflow: hidden auto; padding: 20px 10px; background: #faf9f7; border-right: 1px solid var(--border); scrollbar-width: thin; }
+      .tk-list { background: none; border-color: transparent; border-radius: 9px; padding: 8px 10px; font-size: 0.86rem; text-align: left; }
+      .tk-list:hover { background: var(--surface2); }
+      .tk-list.active, .tk-list.active .n { background: #e9e8f8; border-color: transparent; color: #3d37a8; }
+      .tk-list.active { font-weight: 600; }
+      .tk-list .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tk-sep { display: block; font-size: 0.74rem; font-weight: 600; color: var(--muted); padding: 16px 10px 4px; }
+      .tk-body { overflow-y: auto; padding: 20px 24px 48px; }
+      .tk-track { background: #fbf7ef; border-color: #ecdfc6; }
+      .tk-bar { background: #efe7d8; }
+
+      /* The Today dashboard becomes the always-visible rewards column */
+      #panel-today { grid-area: 2 / 3 / 4 / 4; display: flex !important; flex-direction: column; overflow-y: auto; padding: 20px 18px 40px; }
+      #panel-today > * { flex-shrink: 0; }
+      #panel-today > .wallet-mini { order: -2; } #panel-today > .ready-box { order: -1; }
+      #panel-today .hero-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+      #panel-today .hero-stats .goal-card { grid-column: 1 / -1; }
+      #panel-today .hero-card { padding: 14px; }
+      #panel-today .hero-num { font-size: 1.7rem; }
+      #panel-today .week-dots { gap: 1px; } #panel-today .wd i { width: 14px; height: 14px; font-size: 0.5rem; }
+      #panel-today .day-grid { display: block; }
+      #panel-today .coach-card { padding: 14px 16px; }
+      #panel-today .coach-msg { font-size: 0.86rem; }
+      #panel-today .wallet-mini b { font-size: 2rem; line-height: 1; vertical-align: -2px; }
+      #panel-today #saving-mini, #done-card { display: none; }
+    }
+    @media (min-width: 1700px) {
+      .app.signed-in { grid-template-columns: 76px minmax(0, 1fr) 420px; }
+      .tk-body > *, #panel-settings > * { max-width: 860px; }
+      .history-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
   </style>
 </head>
 <body>
-<div class="app">
+<div class="app{% if logged_in %} signed-in{% endif %}">
 
 {% if not logged_in %}
 <div class="login-screen">
@@ -584,7 +703,7 @@
 {% else %}
 <header>
   <h1>⭐ Task Rewards</h1>
-  <a href="/logout" class="btn">{% if is_demo %}Exit demo{% else %}Logout{% endif %}</a>
+  <a href="/logout" class="btn">{% if is_demo %}Exit demo{% else %}Log out{% endif %}</a>
 </header>
 
 {% if is_demo %}
@@ -626,6 +745,17 @@
 
 <div id="error" class="error-msg" style="display:none"></div>
 
+<div id="reconnect-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-title">Reconnect TickTick</div>
+    <div class="modal-body" id="reconnect-body"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="this.closest('.modal-overlay').style.display='none'">Not now</button>
+      <a class="btn btn-primary" href="/login">Reconnect</a>
+    </div>
+  </div>
+</div>
+
 <!-- Breathing overlay -->
 <div id="urge-overlay" class="urge-overlay" style="display:none">
   <div class="urge-title">⏸ Before you break...</div>
@@ -651,12 +781,12 @@
 
 <!-- Tab bar -->
 <div class="tab-bar">
-  <button class="tab-btn active" id="tab-today"    onclick="switchTab('today')">⭐ Today</button>
-  <button class="tab-btn"        id="tab-rewards"  onclick="switchTab('rewards')">🛍️ Rewards</button>
-  <button class="tab-btn"        id="tab-tasks"    onclick="switchTab('tasks')">📋 Tasks</button>
-  <button class="tab-btn"        id="tab-habits"   onclick="switchTab('habits')">🌱 Habits</button>
-  <button class="tab-btn"        id="tab-history"  onclick="switchTab('history')">📅 History</button>
-  <button class="tab-btn"        id="tab-settings" onclick="switchTab('settings')">⚙️</button>
+  <button class="tab-btn active" id="tab-today"    onclick="switchTab('today')"><span class="ti">⭐</span> Today</button>
+  <button class="tab-btn"        id="tab-rewards"  onclick="switchTab('rewards')"><span class="ti">🛍️</span> Rewards</button>
+  <button class="tab-btn"        id="tab-tasks"    onclick="switchTab('tasks')"><span class="ti">📋</span> Tasks</button>
+  <button class="tab-btn"        id="tab-habits"   onclick="switchTab('habits')"><span class="ti">🌱</span> Habits</button>
+  <button class="tab-btn"        id="tab-history"  onclick="switchTab('history')"><span class="ti">📅</span> History</button>
+  <button class="tab-btn"        id="tab-settings" onclick="switchTab('settings')" aria-label="Settings"><span class="ti">⚙️</span><span class="desk-only">Settings</span></button>
 </div>
 
 <!-- ═══════════════ TODAY TAB ═══════════════ -->
@@ -729,6 +859,7 @@
   <span id="saving-mini" class="cfg-sub"></span>
   <span class="wallet-mini-go">🛍️ Rewards →</span>
 </button>
+<div class="ready-box" id="ready-box"></div>
 
 <div class="today-grid">
   <!-- Your day: mood → what to do → what you did -->
@@ -747,7 +878,7 @@
       <div id="quests-list"><div class="empty-state" style="padding:10px"><p>Loading…</p></div></div>
     </div>
 
-    <div class="panel-card">
+    <div class="panel-card" id="done-card">
       <div class="panel-title"><h3>✅ Done today</h3><small id="done-count"></small></div>
       <div class="task-list" id="task-list"></div>
     </div>
@@ -829,12 +960,27 @@
 
 <!-- ═══════════════ TASKS TAB ═══════════════ -->
 <div id="panel-tasks" style="display:none">
-  <button class="refresh-btn" id="pending-btn" onclick="loadPending()">
-    <span id="pending-icon">↻</span> Refresh tasks
-  </button>
-  <div id="workload-banner" style="display:none;background:rgba(124,106,247,0.1);border:1px solid rgba(124,106,247,0.25);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:0.88rem;color:var(--text)"></div>
-  <div class="section-title" style="margin-bottom:10px" id="pending-count"></div>
-  <div class="task-list" id="pending-list"></div>
+  <nav class="tk-lists" id="tk-lists" aria-label="Task lists"></nav>
+  <div class="tk-body">
+    <div class="tk-head">
+      <div><h2 id="tk-title">Today</h2><div class="sub" id="pending-count"></div></div>
+      <button class="icon-btn" id="pending-btn" onclick="loadPending()" title="Refresh tasks" aria-label="Refresh tasks"><span id="pending-icon" style="display:inline-block">↻</span></button>
+    </div>
+    <div class="tk-note" id="tk-note" style="display:none">
+      <span>Reconnect TickTick once to add tasks and check them off here.</span>
+      <a class="btn btn-primary" href="/login">Reconnect</a>
+    </div>
+    <div class="tk-track" id="tk-track" style="display:none">
+      <div class="tk-track-top"><span id="tk-track-name"></span><span id="tk-track-pts"></span></div>
+      <div class="tk-bar"><i class="next" id="tk-track-next"></i><i class="have" id="tk-track-have"></i></div>
+      <div class="tk-track-msg"><span id="tk-track-msg"></span><button class="btn" id="tk-track-go" onclick="switchTab('rewards')" style="display:none">Redeem</button></div>
+    </div>
+    <form class="tk-add" id="tk-add" onsubmit="addTask(event)">
+      <input id="tk-add-input" maxlength="500" autocomplete="off" aria-label="Add a task" />
+      <button class="btn btn-primary">Add</button>
+    </form>
+    <div id="pending-list"></div>
+  </div>
 </div>
 
 <!-- ═══════════════ HABITS TAB ═══════════════ -->
@@ -1076,6 +1222,7 @@
     try {
       const res = await fetch("/api/score");
       const data = await res.json();
+      if (data.error === "not_authenticated") { location.reload(); return; }
       if (!res.ok) throw new Error(data.error || "Failed to load");
       lastScore = data;
 
@@ -1108,6 +1255,8 @@
       announceNewItems(data);
       renderRewards();
       renderNextReward();
+      renderWorkspace();
+      if (data.needs_reconnect) askReconnect();
 
       // Inactivity banners
       if (data.inactivity_punished && data.inactivity_info) {
@@ -1283,6 +1432,7 @@
   function floatPoints(text) {
     const el = document.getElementById("today-score");
     const r = el.getBoundingClientRect();
+    if (!r.width) return;   // Today isn't on screen
     const f = document.createElement("div");
     f.className = "float-pts"; f.textContent = text;
     f.style.left = (r.left + r.width / 2 - 20) + "px"; f.style.top = (r.top - 10) + "px";
@@ -1379,7 +1529,7 @@
   // ── Demo helpers ───────────────────────────────────────────────────────────
   async function demoComplete() {
     await fetch("/api/demo/complete", { method: "POST" });
-    loadScore();
+    loadScore(); loadPending();
   }
   async function demoForfeitMiss() {
     const r = await fetch("/api/demo/forfeit-miss", { method: "POST" }).then(x => x.json());
@@ -1431,6 +1581,7 @@
   let pinnedRewardName = localStorage.getItem("pinnedReward") || null;
 
   function renderNextReward() {
+    renderReady(); renderTrack();
     const wrap = document.getElementById("next-reward-wrap");
     const target = savingsTarget();
     if (!target) { wrap.style.display = "none"; document.getElementById("saving-mini").textContent = ""; return; }
@@ -2044,78 +2195,195 @@
   }
 
   // ── Pending tasks ──────────────────────────────────────────────────────────
+  let pending = { tasks: [], lists: [], today: "", can_write: false }, pendingLoaded = false;
+  let currentList = localStorage.getItem("taskList") || "today";
+  const SMART_LISTS = { today: ["☀️", "Today"], week: ["🗓️", "Next 7 days"], all: ["📥", "All tasks"] };
+
   async function loadPending() {
     const btn = document.getElementById("pending-btn"); const icon = document.getElementById("pending-icon");
     btn.disabled = true; icon.classList.add("spin");
     try {
       const res = await fetch("/api/pending"); const data = await res.json();
+      if (data.error === "reconnect") { askReconnect(); throw new Error("TickTick needs to be reconnected"); }
       if (!res.ok) throw new Error(data.error || "Failed");
-
-      // Header: task count + hour estimate
-      const hMin = data.hours_min ?? 0, hMax = data.hours_max ?? 0;
-      const hrStr = hMin === hMax
-        ? (hMin === 0 ? "" : `~${hMin}h`)
-        : `~${hMin}–${hMax}h`;
-      const calStr = data.calendar_count ? ` · ${data.calendar_count} calendar block${data.calendar_count > 1 ? "s" : ""}` : "";
-      const todayStr = data.today_count ? ` (${data.today_count} today${calStr})` : "";
-      document.getElementById("pending-count").textContent =
-        `${data.count} task${data.count !== 1 ? "s" : ""} pending${todayStr}`;
-
-      // Workload banner
-      const banner = document.getElementById("workload-banner");
-      if (hMax > 0) {
-        banner.style.display = "";
-        banner.innerHTML = `⏱️ <strong>Today's workload: ${hrStr}</strong>${hMin !== hMax ? `<span style="color:var(--muted);font-size:0.78rem;margin-left:6px">(${hMin}h optimistic · ${hMax}h pessimistic)</span>` : ""}`;
-      } else {
-        banner.style.display = "none";
-      }
-
-      renderPending(data.tasks);
+      pending = data; pendingLoaded = true;
+      if (!SMART_LISTS[currentList] && !data.lists.some(l => l.id === currentList)) currentList = "today";
+      document.getElementById("tk-note").style.display = data.can_write ? "none" : "";
+      document.getElementById("tk-add").style.display = data.can_write ? "" : "none";
+      renderWorkspace();
     } catch(err) {
-      document.getElementById("pending-list").innerHTML = `<div class="empty-state"><p>Error: ${escHtml(err.message)}</p></div>`;
+      if (!pendingLoaded) document.getElementById("pending-list").innerHTML = `<div class="empty-state"><p>Couldn't load your tasks: ${escHtml(err.message)}</p></div>`;
+      else showToast("Couldn't refresh your tasks");
     } finally { btn.disabled = false; icon.classList.remove("spin"); }
   }
 
-  function renderPending(tasks) {
-    const list = document.getElementById("pending-list");
-    if (!tasks || !tasks.length) { list.innerHTML = `<div class="empty-state"><div class="emoji">✅</div><p>No pending tasks!</p></div>`; return; }
-
-    // Group: today first, then the rest
-    const today = tasks.filter(t => t.is_today);
-    const other = tasks.filter(t => !t.is_today);
-    const grouped = [
-      ...(today.length ? [null, ...today] : []),   // null = today divider
-      ...(other.length && today.length ? ["other", ...other] : other),
-    ];
-
-    list.innerHTML = grouped.map(t => {
-      if (t === null) return `<div style="font-size:0.72rem;color:var(--accent);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;margin:4px 0 2px">📅 Today</div>`;
-      if (t === "other") return `<div style="font-size:0.72rem;color:var(--muted);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;margin:10px 0 2px">Upcoming</div>`;
-
-      const badges = [];
-      if (t.is_calendar)                 badges.push(`<span class="badge" style="background:rgba(94,234,212,0.12);border-color:rgba(94,234,212,0.3);color:var(--accent2)">📅 Block</span>`);
-      if (t.priority === 5)              badges.push(`<span class="badge badge-priority">⚡ High</span>`);
-      if ((t.tags||[]).includes("🐸"))   badges.push(`<span class="badge badge-frog">🐸</span>`);
-      if ((t.tags||[]).includes("8⏱️")) badges.push(`<span class="badge badge-pomo">8⏱️</span>`);
-      if ((t.tags||[]).includes("6⏱️")) badges.push(`<span class="badge badge-pomo">6⏱️</span>`);
-      if ((t.tags||[]).includes("4⏱️")) badges.push(`<span class="badge badge-pomo">4⏱️</span>`);
-      if ((t.tags||[]).includes("2⏱️")) badges.push(`<span class="badge badge-pomo">2⏱️</span>`);
-
-      const hMin = t.hours_min ?? 0, hMax = t.hours_max ?? 0;
-      const hrLabel = t.is_calendar
-        ? `${hMin}h`
-        : (hMin === hMax ? (hMax <= 1 ? "≤1h" : `${hMax}h`) : `${hMin}–${hMax}h`);
-      const hrBit = `<span style="font-size:0.7rem;color:var(--muted);margin-left:4px">${hrLabel}</span>`;
-
-      return `<div class="task-item">
-        <div class="task-info">
-          <div class="task-title">${escHtml(t.title)}${hrBit}</div>
-          <div class="task-badges">${badges.join("")}<span class="pending-project">${escHtml(t.project)}</span></div>
-        </div>
-        <div class="pending-score">+${t.score}</div>
-      </div>`;
-    }).join("");
+  function askReconnect() {
+    document.getElementById("reconnect-body").textContent = "TickTick is asking you to approve the connection again. Your points and rewards are safe.";
+    document.getElementById("reconnect-modal").style.display = "flex";
   }
+
+  function addDays(day, n) {
+    const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
+  }
+  function tasksIn(list) {
+    const t = pending.tasks;
+    if (list === "all") return t;
+    if (list === "today") return t.filter(x => x.is_today || (x.due_date && x.due_date < pending.today));
+    if (list === "week") { const end = addDays(pending.today, 6); return t.filter(x => x.is_today || (x.due_date && x.due_date <= end)); }
+    return t.filter(x => x.project_id === list);
+  }
+  // What a task really pays today, mood multiplier included
+  function taskPoints(t) { return t.score * ((lastScore && lastScore.active_multiplier) || 1); }
+
+  function renderWorkspace() {
+    if (!pendingLoaded) return;
+    renderLists(); renderPending(); renderTrack();
+  }
+
+  function renderLists() {
+    const item = (id, mark, name) => `<button class="tk-list ${id === currentList ? "active" : ""}" data-list="${escHtml(id)}" ${id === currentList ? 'aria-current="true"' : ""}>
+      ${mark}<span class="nm">${escHtml(name)}</span><span class="n">${tasksIn(id).length || ""}</span></button>`;
+    document.getElementById("tk-lists").innerHTML =
+      Object.entries(SMART_LISTS).map(([id, [e, n]]) => item(id, `<span>${e}</span>`, n)).join("") +
+      `<div class="tk-sep">Lists</div>` +
+      pending.lists.map(l => item(l.id, `<span class="tk-dot" style="background:${/^#[0-9a-f]{3,8}$/i.test(l.color) ? l.color : "#a5a3ab"}"></span>`, l.name)).join("");
+  }
+
+  function renderPending() {
+    const list = document.getElementById("pending-list"), tasks = tasksIn(currentList), today = pending.today;
+    const name = SMART_LISTS[currentList] ? SMART_LISTS[currentList][1] : (pending.lists.find(l => l.id === currentList) || {}).name || "Tasks";
+    document.getElementById("tk-title").textContent = name;
+    document.getElementById("tk-add-input").placeholder =
+      currentList === "today" ? "Add a task for today" : SMART_LISTS[currentList] ? "Add a task to your Inbox" : `Add a task to ${name}`;
+
+    const sum = k => Math.round(tasks.reduce((s, t) => s + (t[k] || 0), 0) * 10) / 10;
+    const lo = sum("hours_min"), hi = sum("hours_max");
+    document.getElementById("pending-count").textContent = tasks.length
+      ? `${tasks.length} task${tasks.length === 1 ? "" : "s"} · ${lo === hi ? hi : lo + "–" + hi} h of work` : "Nothing left here";
+
+    const tomorrow = addDays(today, 1);
+    const groups = [["Overdue", []], ["Today", []], ["Tomorrow", []], ["Later", []], ["No date", []]];
+    tasks.forEach(t => groups[t.is_today ? 1 : !t.due_date ? 4 : t.due_date < today ? 0 : t.due_date === tomorrow ? 2 : 3][1].push(t));
+    groups[3][1].sort((a, b) => a.due_date.localeCompare(b.due_date));
+
+    let html = groups.filter(g => g[1].length).map(([label, items]) =>
+      `<div class="tk-group ${label === "Overdue" ? "late" : ""}">${label} <span>${items.length}</span></div>` + items.map(taskRow).join("")).join("");
+    if (!html) html = `<div class="empty-state"><div class="emoji">🎉</div><p>${currentList === "today" ? "Today's list is clear. Time to enjoy a reward?" : "No tasks here."}</p></div>`;
+
+    const done = currentList === "today" && lastScore ? lastScore.items || [] : [];
+    if (done.length) {
+      const icon = { habit: "🌱 Habit", focus: "🍅 Focus", forfeit: "🎯 Forfeit" };
+      html += `<details class="tk-done" ${doneOpen ? "open" : ""} ontoggle="doneOpen=this.open"><summary>Completed today <span>${done.length} · +${fmt(lastScore.today_total)} pts</span></summary>` +
+        done.map(i => `<div class="tk-row done"><span class="tk-check" style="cursor:default">✓</span>
+          <div class="tk-main-col"><div class="tk-name">${escHtml(i.title)}</div>${icon[i.type] ? `<div class="tk-meta">${icon[i.type]}</div>` : ""}</div>
+          <div class="tk-pts">+${fmt(i.score * (lastScore.active_multiplier || 1))}</div></div>`).join("") + `</details>`;
+    }
+    list.innerHTML = html;
+  }
+  let doneOpen = true;
+
+  function taskRow(t) {
+    const meta = [];
+    if (!SMART_LISTS[currentList]) { /* the list name is already the title */ } else meta.push(escHtml(t.project));
+    if (t.is_calendar || (!t.all_day && t.is_today && t.startDate)) meta.push("🕑 " + new Date((t.startDate || t.dueDate).replace(/([+-]\d\d)(\d\d)$/, "$1:$2")).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    if (!t.is_today && t.due_date) meta.push(`<span class="${t.due_date < pending.today ? "late" : ""}">${new Date(t.due_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>`);
+    if (t.tags.length) meta.push(t.tags.map(escHtml).join(" "));
+    return `<div class="tk-row" data-task="${escHtml(t.id)}">
+      <button class="tk-check p${Number(t.priority) || 0}" ${pending.can_write ? "" : "disabled"} aria-label="Complete ${escHtml(t.title)}" title="Complete">✓</button>
+      <div class="tk-main-col"><div class="tk-name">${escHtml(t.title)}</div><div class="tk-meta">${meta.map(m => `<span>${m}</span>`).join("")}</div></div>
+      <div class="tk-pts" title="Points for finishing this">+${fmt(taskPoints(t))}</div>
+    </div>`;
+  }
+
+  // ── Reward track: what these tasks get you ─────────────────────────────────
+  function renderTrack(hovered) {
+    const box = document.getElementById("tk-track"), target = savingsTarget();
+    if (!target || !pendingLoaded || !lastScore) { box.style.display = "none"; return; }
+    box.style.display = "";
+    const tasks = hovered ? [hovered] : tasksIn(currentList);
+    const gain = tasks.reduce((s, t) => s + taskPoints(t), 0);
+    const need = target.cost - currentBalance, after = need - gain, label = `${target.emoji || "🎁"} ${target.name}`;
+    const pct = v => Math.max(0, Math.min(100, v / (target.cost || 1) * 100)) + "%";
+    document.getElementById("tk-track-name").textContent = label;
+    document.getElementById("tk-track-pts").textContent = `${fmt(currentBalance)} / ${fmt(target.cost)} pts`;
+    document.getElementById("tk-track-have").style.width = pct(currentBalance);
+    document.getElementById("tk-track-next").style.width = pct(currentBalance + gain);
+    document.getElementById("tk-track-go").style.display = need <= 0 ? "" : "none";
+    const what = hovered ? `“${escHtml(hovered.title)}” earns` : tasks.length === 1 ? "This task earns" : `These ${tasks.length} tasks earn`;
+    document.getElementById("tk-track-msg").innerHTML =
+      need <= 0 ? "<b>You've earned it.</b> Enjoy!"
+      : !tasks.length ? `${fmt(need)} pts to go`
+      : `${what} <b>+${fmt(gain)}</b>, ` + (after <= 0 ? "<b>enough to redeem it</b> 🎉" : `leaving ${fmt(after)} to go`);
+  }
+
+  function renderReady() {
+    const box = document.getElementById("ready-box");
+    const treats = currentRewards.filter(r => r.category !== "break" && !(r.unlock_minutes > 0));   // breaks are not rewards
+    const can = treats.filter(r => r.cost <= currentBalance).sort((a, b) => b.cost - a.cost).slice(0, 3);
+    const next = treats.sort((a, b) => a.cost - b.cost)[0];
+    box.innerHTML = can.length
+      ? `<h3>You can get now</h3>` + can.map(r => `<button class="ready-item" data-reward="${escHtml(r.id)}"><span>${escHtml(r.emoji || "🎁")}</span><span class="nm">${escHtml(r.name)}</span><b>${fmt(r.cost)} pts</b></button>`).join("")
+      : next ? `<p>${fmt(next.cost - currentBalance)} pts to your first treat: ${escHtml(next.emoji || "🎁")} ${escHtml(next.name)}</p>` : "";
+  }
+
+  // ── Completing and adding tasks ────────────────────────────────────────────
+  async function postJson(url, body) {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (data.error === "reconnect" || data.error === "not_authenticated") askReconnect();
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  let scoreTimer = null;
+  async function completeTask(id, row) {
+    const t = pending.tasks.find(x => x.id === id);
+    if (!t || row.classList.contains("done")) return;
+    row.classList.add("done"); fx("tap");
+    if (!await postJson("/api/tasks/complete", { project_id: t.project_id, task_id: t.id })) {
+      row.classList.remove("done"); showToast("Couldn't complete it in TickTick. Try again."); return;
+    }
+    row.classList.add("going");
+    pending.tasks = pending.tasks.filter(x => x !== t);
+    // One refresh for several quick check-offs; TickTick can take a moment to report them
+    clearTimeout(scoreTimer);
+    scoreTimer = setTimeout(async () => {
+      await loadScore();
+      if (!(lastScore.items || []).some(i => i.id === id)) scoreTimer = setTimeout(loadScore, 5000);
+    }, 900);
+  }
+
+  async function addTask(ev) {
+    ev.preventDefault();
+    const input = document.getElementById("tk-add-input"), title = input.value.trim();
+    if (!title) return;
+    input.value = "";
+    const ok = await postJson("/api/tasks", { title, project_id: SMART_LISTS[currentList] ? "inbox" : currentList, today: currentList === "today" });
+    if (!ok) { input.value = title; showToast("Couldn't add the task. Try again."); return; }
+    await loadPending(); input.focus();
+  }
+
+  document.getElementById("tk-lists").addEventListener("click", e => {
+    const b = e.target.closest("[data-list]"); if (!b) return;
+    currentList = b.dataset.list; localStorage.setItem("taskList", currentList); renderWorkspace();
+  });
+  const pendingList = document.getElementById("pending-list");
+  pendingList.addEventListener("click", e => {
+    const row = e.target.closest(".tk-check") && e.target.closest("[data-task]");
+    if (row) completeTask(row.dataset.task, row);
+  });
+  // Point at a task to see how far it moves you towards the reward
+  pendingList.addEventListener("mouseover", e => {
+    const row = e.target.closest("[data-task]");
+    renderTrack(row ? pending.tasks.find(t => t.id === row.dataset.task) : undefined);
+  });
+  pendingList.addEventListener("mouseleave", () => renderTrack());
+  document.getElementById("ready-box").addEventListener("click", e => {
+    const b = e.target.closest("[data-reward]"); if (!b) return;
+    const r = currentRewards.find(x => x.id === b.dataset.reward);
+    if (r) redeem(r.id, r.name, r.cost, b);
+  });
 
   // ── Habit tracker ──────────────────────────────────────────────────────────
   let _habitsLoaded = false;
@@ -2707,6 +2975,11 @@
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
+  // On desktop Today is the rewards column, so the centre opens on your tasks
+  const DESK = matchMedia("(min-width: 1100px)");
+  function fitDesktop() { if (DESK.matches && document.getElementById("tab-today").classList.contains("active")) switchTab("tasks"); }
+  DESK.addEventListener("change", fitDesktop);
+  fitDesktop();
   loadRewards().then(() => loadScore());
   loadPunishments();
   loadSFStatus();
