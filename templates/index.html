@@ -576,7 +576,7 @@
     .tk-add input { flex: 1; min-width: 0; background: var(--surface2); border: 1px solid transparent; border-radius: 10px; padding: 10px 14px; font: inherit; font-size: 0.9rem; color: var(--text); }
     .tk-add input:focus { outline: none; border-color: var(--accent); background: var(--surface); }
     .tk-add input::placeholder { color: var(--muted); }
-    .tk-group { font-size: 0.78rem; font-weight: 700; margin: 16px 0 4px; display: flex; gap: 8px; }
+    .tk-group { font-size: 0.78rem; font-weight: 700; margin: 16px 0 4px; display: flex; align-items: center; gap: 8px; }
     .tk-group span { color: var(--muted); font-weight: 500; }
     .tk-group.late { color: var(--red); }
     .tk-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--border); border-radius: 8px; }
@@ -2579,6 +2579,24 @@
       (empty ? `<button class="tk-list" data-empty-tags><span class="nm" style="color:var(--muted)">${showEmptyTags ? "Hide" : "Show"} ${empty} without tasks</span></button>` : "");
   }
 
+  // The Inbox is for sorting things out: one group per tag, most important first.
+  // A task sits in one group only, so what it is about wins over 🐸, and 🐸 over ⏱️
+  const inInbox = () => currentList.startsWith("inbox");
+  function groupByTag(tasks) {
+    const rank = n => pomosIn([n]) > 1 || n.includes("⏱") ? 2 : n === "🐸" ? 1 : 0, groups = new Map();
+    tasks.forEach(t => {
+      const name = t.tags.slice().sort((a, b) => rank(a) - rank(b))[0], key = (name || "").toLowerCase();
+      if (!groups.has(key)) groups.set(key, { name, items: [] });
+      groups.get(key).items.push(t);
+    });
+    const place = g => { const i = pending.tags.findIndex(x => x.name.toLowerCase() === (g.name || "").toLowerCase()); return !g.name ? 1e6 : rank(g.name) * 1e4 + (i < 0 ? 9999 : i); };
+    return [...groups.values()].sort((a, b) => place(a) - place(b)).map(g => {
+      const tag = g.name && findTag(g.name);
+      g.items.sort((a, b) => b.priority - a.priority || (a.due_date || "9999").localeCompare(b.due_date || "9999"));
+      return [tag ? tag.label : g.name || "No tag", g.items, tag && tag.color ? dot(tag.color) : ""];
+    });
+  }
+
   function renderPending() {
     const list = document.getElementById("pending-list"), tasks = tasksIn(currentList), today = pending.today;
     const tag = currentTag();
@@ -2597,8 +2615,8 @@
     tasks.forEach(t => groups[t.is_today ? 1 : !t.due_date ? 4 : t.due_date < today ? 0 : t.due_date === tomorrow ? 2 : 3][1].push(t));
     groups[3][1].sort((a, b) => a.due_date.localeCompare(b.due_date));
 
-    let html = groups.filter(g => g[1].length).map(([label, items]) =>
-      `<div class="tk-group ${label === "Overdue" ? "late" : ""}">${label} <span>${items.length}</span></div>` + items.map(taskRow).join("")).join("");
+    let html = (inInbox() ? groupByTag(tasks) : groups).filter(g => g[1].length).map(([label, items, mark = ""]) =>
+      `<div class="tk-group ${label === "Overdue" ? "late" : ""}">${mark}${escHtml(label)} <span>${items.length}</span></div>` + items.map(t => taskRow(t)).join("")).join("");
     if (!html) html = `<div class="empty-state"><div class="emoji">🎉</div><p>${currentList === "today" ? "Today's list is clear. Time to enjoy a reward?" : "No tasks here."}</p></div>`;
 
     const done = currentList === "today" && lastScore ? lastScore.items || [] : [];
@@ -2616,7 +2634,8 @@
   function taskRow(t, showList = false) {
     const meta = [];
     if (showList || SMART_LISTS[currentList] || currentTag()) meta.push(escHtml(t.project));   // otherwise it's already the title
-if (t.time) meta.push("🕑 " + t.time);
+    if (!showList && inInbox() && t.is_today) meta.push("Today");   // no date headings there
+    if (t.time) meta.push("🕑 " + t.time);
     if (!t.is_today && t.due_date) meta.push(`<span class="${t.due_date < pending.today ? "late" : ""}">${new Date(t.due_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>`);
     t.tags.forEach(n => { const g = findTag(n) || { label: n }; meta.push(`<button class="tag" data-tag="${escHtml(n)}" title="Show this tag">${g.color ? dot(g.color) : ""}${escHtml(g.label)}</button>`); });
     return `<div class="tk-row" data-task="${escHtml(t.id)}">
